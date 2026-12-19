@@ -1,0 +1,222 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PONG</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080b12;color:#00ffcc;
+ font-family:monospace;text-align:center;
+ display:flex;flex-direction:column;align-items:center;
+ justify-content:center;min-height:100vh;
+}
+h1{font-size:48px;letter-spacing:12px;margin:10px;text-shadow:0 0 15px #00ffcc}
+#game{
+ width:min(94vw,800px);height:auto;
+ border:3px solid #00ffcc;
+ box-shadow:0 0 25px #00ffcc44;
+ background:#000;touch-action:none;
+}
+.score{font-size:30px;margin:10px;color:white}
+.info{color:#9aa;margin:10px;font-size:13px}
+button{
+ background:#00ffcc;color:#001510;border:0;
+ padding:12px 25px;font:bold 16px monospace;
+ cursor:pointer;margin:8px;
+}
+.controls{display:flex;gap:20px;margin-top:10px}
+.controls button{width:110px;font-size:22px;touch-action:none}
+</style>
+</head>
+<body>
+
+<h1>PONG</h1>
+<div class="score">
+ DU: <span id="s1">0</span> : COMPUTER <span id="s2">0</span>
+</div>
+
+<canvas id="game" width="800" height="450"></canvas>
+
+<button onclick="startGame()">START / NEUSTART</button>
+
+<div class="info">
+ STEUERUNG: W / S oder ↑ / ↓
+ <br>Auf dem Handy: die Tasten unten benutzen.
+ <br>Erreiche 10 Punkte!
+</div>
+
+<div class="controls">
+<button id="up">▲</button>
+<button id="down">▼</button>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let player={x:25,y:180,w:13,h:90,score:0};
+let computer={x:762,y:180,w:13,h:90,score:0};
+let ball={x:400,y:225,vx:1000,vy:500,size:12};
+
+let running=false;
+let winner="";
+let keys={};
+
+function resetBall(direction){
+ ball.x=400;
+ ball.y=225;
+ ball.vx=0.8*direction;
+ ball.vy=(Math.random()*0.8-0.4);
+}
+
+function startGame(){
+ player.score=0;
+ computer.score=0;
+ player.y=180;
+ computer.y=180;
+ winner="";
+ resetBall(Math.random()<0.5?1:-1);
+ running=true;
+ updateScore();
+}
+
+function updateScore(){
+ document.getElementById("s1").textContent=player.score;
+ document.getElementById("s2").textContent=computer.score;
+}
+
+document.addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+ if(["ArrowUp","ArrowDown"," "].includes(e.key))e.preventDefault();
+});
+document.addEventListener("keyup",e=>{
+ keys[e.key.toLowerCase()]=false;
+});
+
+function touchButton(id,key){
+ const el=document.getElementById(id);
+ el.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  keys[key]=true;
+ });
+ ["pointerup","pointerleave","pointercancel"].forEach(ev=>{
+  el.addEventListener(ev,()=>keys[key]=false);
+ });
+}
+touchButton("up","arrowup");
+touchButton("down","arrowdown");
+
+function draw(){
+ ctx.fillStyle="#000";
+ ctx.fillRect(0,0,800,450);
+
+ ctx.strokeStyle="#333";
+ ctx.setLineDash([12,12]);
+ ctx.lineWidth=4;
+ ctx.beginPath();
+ ctx.moveTo(400,0);
+ ctx.lineTo(400,450);
+ ctx.stroke();
+ ctx.setLineDash([]);
+
+ ctx.fillStyle="#00ffcc";
+ ctx.shadowColor="#00ffcc";
+ ctx.shadowBlur=15;
+ ctx.fillRect(player.x,player.y,player.w,player.h);
+ ctx.fillRect(computer.x,computer.y,computer.w,computer.h);
+ ctx.fillRect(ball.x,ball.y,ball.size,ball.size);
+ ctx.shadowBlur=0;
+
+ if(!running){
+  ctx.fillStyle="#fff";
+  ctx.textAlign="center";
+  ctx.font="25px monospace";
+  ctx.fillText(winner||"PONG",400,205);
+  ctx.font="15px monospace";
+  ctx.fillText(winner?"SPIEL VORBEI":"START DRÜCKEN",400,245);
+ }
+}
+
+function update(){
+ if(running){
+
+  // Spielersteuerung
+  if(keys["w"]||keys["arrowup"])player.y-=5;
+  if(keys["s"]||keys["arrowdown"])player.y+=5;
+
+  player.y=Math.max(0,Math.min(360,player.y));
+
+  // Computer-KI
+  let target=ball.y+ball.size/2;
+  let center=computer.y+computer.h/2;
+
+  if(center<target-10)computer.y+=2.2;
+  if(center>target+10)computer.y-=2.2;
+
+  computer.y=Math.max(0,Math.min(360,computer.y));
+
+  // Ball bewegen
+  ball.x+=ball.vx;
+  ball.y+=ball.vy;
+
+  if(ball.y<=0||ball.y+ball.size>=450)
+   ball.vy*=-1;
+
+  // Spieler trifft Ball
+  if(ball.vx<0&&
+     ball.x<=player.x+player.w&&
+     ball.x+ball.size>=player.x&&
+     ball.y+ball.size>=player.y&&
+     ball.y<=player.y+player.h){
+
+    ball.x=player.x+player.w;
+    ball.vx=Math.abs(ball.vx);
+    ball.vy+=((ball.y+ball.size/2)-(player.y+player.h/2))*0.025;
+  }
+
+  // Computer trifft Ball
+  if(ball.vx>0&&
+     ball.x+ball.size>=computer.x&&
+     ball.x<=computer.x+computer.w&&
+     ball.y+ball.size>=computer.y&&
+     ball.y<=computer.y+computer.h){
+
+    ball.x=computer.x-ball.size;
+    ball.vx=-Math.abs(ball.vx);
+    ball.vy+=((ball.y+ball.size/2)-(computer.y+computer.h/2))*0.025;
+  }
+
+  // Punkt für Spieler
+  if(ball.x<0){
+   computer.score++;
+   updateScore();
+
+   if(computer.score>=10){
+    winner="COMPUTER GEWINNT!";
+    running=false;
+   }else resetBall(1);
+  }
+
+  // Punkt für Computer
+  if(ball.x>800){
+   player.score++;
+   updateScore();
+
+   if(player.score>=10){
+    winner="DU GEWINNST!";
+    running=false;
+   }else resetBall(-1);
+  }
+ }
+
+ draw();
+ requestAnimationFrame(update);
+}
+
+update();
+</script>
+</body>
+</html>
