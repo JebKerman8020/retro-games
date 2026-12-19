@@ -40,10 +40,11 @@
         color: black;
         border: none;
         padding: 12px 25px;
-        margin: 15px;
+        margin: 10px;
         font-size: 18px;
         font-weight: bold;
         cursor: pointer;
+        touch-action: none;
     }
 
     button:hover {
@@ -52,6 +53,28 @@
 
     p {
         color: white;
+    }
+
+    #touchControls {
+        display: none;
+        margin: 15px auto;
+        width: 190px;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 5px;
+    }
+
+    #touchControls button {
+        margin: 0;
+        padding: 15px 5px;
+        font-size: 25px;
+    }
+
+    #touchControls.active {
+        display: grid;
+    }
+
+    #touchControls button:active {
+        background: orange;
     }
 </style>
 </head>
@@ -67,6 +90,24 @@
 <br>
 
 <button onclick="restart()">NEUSTART</button>
+
+<br>
+
+<button id="touchToggle" onclick="toggleTouch()">
+    TOUCH-MODUS
+</button>
+
+<div id="touchControls">
+
+    <div></div>
+    <button onclick="setDirection(0,-1)">⬆️</button>
+    <div></div>
+
+    <button onclick="setDirection(-1,0)">⬅️</button>
+    <button onclick="setDirection(0,1)">⬇️</button>
+    <button onclick="setDirection(1,0)">➡️</button>
+
+</div>
 
 <p>Steuerung: Pfeiltasten oder WASD</p>
 
@@ -106,6 +147,34 @@ let mouth = 0;
 canvas.width = originalMap[0].length * tile;
 canvas.height = originalMap.length * tile;
 
+// TOUCH-MODUS
+
+let touchMode = false;
+
+function toggleTouch() {
+
+    touchMode = !touchMode;
+
+    const controls = document.getElementById("touchControls");
+    const button = document.getElementById("touchToggle");
+
+    if (touchMode) {
+        controls.classList.add("active");
+        button.innerText = "TOUCH-MODUS AUSSCHALTEN";
+    } else {
+        controls.classList.remove("active");
+        button.innerText = "TOUCH-MODUS";
+    }
+}
+
+function setDirection(dx, dy) {
+
+    if (gameOver || won) return;
+
+    player.dx = dx;
+    player.dy = dy;
+}
+
 function restart() {
 
     map = originalMap.map(row => row.split(""));
@@ -122,7 +191,6 @@ function restart() {
         {x: 9, y: 8, color: "orange"}
     ];
 
-    // Geister-Startfelder freimachen
     ghosts.forEach(g => {
         map[g.y][g.x] = " ";
     });
@@ -148,7 +216,6 @@ function draw() {
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Labyrinth zeichnen
     for (let y = 0; y < map.length; y++) {
         for (let x = 0; x < map[y].length; x++) {
 
@@ -167,19 +234,12 @@ function draw() {
 
                 ctx.fillStyle = "#ffdb99";
                 ctx.beginPath();
-                ctx.arc(
-                    px + tile / 2,
-                    py + tile / 2,
-                    3,
-                    0,
-                    Math.PI * 2
-                );
+                ctx.arc(px + tile / 2, py + tile / 2, 3, 0, Math.PI * 2);
                 ctx.fill();
             }
         }
     }
 
-    // Pac-Man zeichnen
     ctx.fillStyle = "yellow";
     ctx.beginPath();
 
@@ -205,7 +265,6 @@ function draw() {
 
     ctx.fill();
 
-    // Geister zeichnen
     ghosts.forEach(g => {
 
         let x = g.x * tile;
@@ -222,7 +281,6 @@ function draw() {
         ctx.lineTo(x + 2, y + 12);
         ctx.fill();
 
-        // Augen
         ctx.fillStyle = "white";
         ctx.beginPath();
         ctx.arc(x + 8, y + 10, 4, 0, Math.PI * 2);
@@ -282,7 +340,6 @@ function movePlayer() {
         won = true;
     }
 
-    // Geister berühren
     ghosts.forEach(g => {
         if (g.x === player.x && g.y === player.y) {
             gameOver = true;
@@ -307,7 +364,6 @@ function moveGhosts() {
 
         if (options.length === 0) return;
 
-        // Meistens in Richtung Pac-Man laufen
         options.sort((a, b) => {
 
             let da =
