@@ -446,25 +446,29 @@ function createClouds(){
 // RAKETEN-KONDENSSTREIFEN
 function createMissileTrail(position,direction){
   const material=new THREE.MeshBasicMaterial({
-    color:0xffffff,
+    color:0xf2f6ff,
     transparent:true,
-    opacity:0.025,
+    opacity:.35,
     depthWrite:false
   });
 
   const mesh=new THREE.Mesh(smokeGeometry,material);
   mesh.position.copy(position);
-  mesh.scale.set(.07,.07,.7);
+
+  // Größere, längliche Rauchwolke
+  mesh.scale.set(.55,.55,8.5);
+
   mesh.quaternion.setFromUnitVectors(
     new THREE.Vector3(0,0,1),
     direction.clone().negate()
   );
+
   scene.add(mesh);
 
   missileTrails.push({
     mesh,
-    life:.35,
-    maxLife:.35
+    life:1.2,
+    maxLife:1.2
   });
 }
 
@@ -474,10 +478,14 @@ function updateMissileTrails(dt){
     p.life-=dt;
 
     const progress=1-clamp(p.life/p.maxLife,0,1);
-    p.mesh.material.opacity=.025*(1-progress);
 
-    const size=.07+progress*.05;
-    p.mesh.scale.set(size,size,.7+progress*.6);
+    // Rauch wird langsam transparenter
+    p.mesh.material.opacity=.35*(1-progress);
+
+    // Rauchwolke wächst beim Verblassen
+    const size=.55+progress*.9;
+    const length=8.5+progress*3;
+    p.mesh.scale.set(size,size,length);
 
     if(p.life<=0){
       scene.remove(p.mesh);
@@ -792,13 +800,13 @@ function updateMissiles(dt){
 
     m.mesh.position.addScaledVector(m.direction,340*dt);
 
-    // Kondensstreifen alle 0,10 Sekunden erzeugen
+    // Häufigere Rauchwolken für einen dichteren Streifen
     m.trailTimer-=dt;
     if(m.trailTimer<=0){
       const trailPosition=m.mesh.position.clone()
         .addScaledVector(m.direction,-3);
       createMissileTrail(trailPosition,m.direction);
-      m.trailTimer=.10;
+      m.trailTimer=.035;
     }
 
     m.mesh.lookAt(m.mesh.position.clone().add(m.direction));
