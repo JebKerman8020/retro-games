@@ -87,9 +87,7 @@ R – Gelenkte Rakete<br>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-// =====================================
 // SOUND-SYSTEM
-// =====================================
 let audioCtx=null;
 let masterGain=null;
 let compressor=null;
@@ -103,7 +101,6 @@ function initAudio(){
     if(!AudioContextClass)return;
 
     audioCtx=new AudioContextClass();
-
     compressor=audioCtx.createDynamicsCompressor();
     compressor.threshold.value=-20;
     compressor.knee.value=18;
@@ -113,7 +110,6 @@ function initAudio(){
 
     masterGain=audioCtx.createGain();
     masterGain.gain.value=soundEnabled?.75:0;
-
     masterGain.connect(compressor);
     compressor.connect(audioCtx.destination);
   }
@@ -131,11 +127,9 @@ function tone(startHz,endHz,duration,wave="sine",volume=.3,delay=0){
   osc.type=wave;
   osc.frequency.setValueAtTime(Math.max(1,startHz),now);
   osc.frequency.exponentialRampToValueAtTime(Math.max(1,endHz),now+duration);
-
   gain.gain.setValueAtTime(.001,now);
   gain.gain.exponentialRampToValueAtTime(Math.max(.001,volume),now+.015);
   gain.gain.exponentialRampToValueAtTime(.001,now+duration);
-
   osc.connect(gain);
   gain.connect(masterGain);
   osc.start(now);
@@ -159,15 +153,12 @@ function noiseBurst(duration=.5,volume=.3,cutoff=1000,filterType="lowpass",delay
   source.buffer=buffer;
   filter.type=filterType;
   filter.frequency.setValueAtTime(cutoff,now);
-
   gain.gain.setValueAtTime(.001,now);
   gain.gain.linearRampToValueAtTime(volume,now+.012);
   gain.gain.exponentialRampToValueAtTime(.001,now+duration);
-
   source.connect(filter);
   filter.connect(gain);
   gain.connect(masterGain);
-
   source.start(now);
   source.stop(now+duration+.03);
 }
@@ -180,7 +171,6 @@ function soundStart(){
 
 function soundLaunch(){
   if(!audioCtx||!soundEnabled)return;
-
   noiseBurst(.16,.28,3200,"highpass");
   tone(115,48,.38,"sawtooth",.25,.015);
   tone(85,35,.55,"sine",.32,.02);
@@ -192,7 +182,6 @@ function soundLaunch(){
 
 function soundExplosion(){
   if(!audioCtx||!soundEnabled)return;
-
   tone(105,25,.95,"sine",.65);
   tone(180,38,.65,"triangle",.32,.015);
   noiseBurst(1.25,.48,520,"lowpass");
@@ -212,14 +201,11 @@ function soundGameOver(){
 
 function startEngine(){
   if(!audioCtx||!soundEnabled||engineOsc)return;
-
   engineOsc=audioCtx.createOscillator();
   engineGain=audioCtx.createGain();
-
   engineOsc.type="sawtooth";
   engineOsc.frequency.value=75;
   engineGain.gain.value=.025;
-
   engineOsc.connect(engineGain);
   engineGain.connect(masterGain);
   engineOsc.start();
@@ -237,7 +223,6 @@ function stopEngine(){
 
 function updateEngineSound(){
   if(!audioCtx||!engineOsc||!soundEnabled)return;
-
   const frequency=65+(speed/220)*65;
   engineOsc.frequency.setTargetAtTime(frequency,audioCtx.currentTime,.15);
 }
@@ -247,11 +232,9 @@ document.getElementById("soundBtn").addEventListener("click",()=>{
 
   if(soundEnabled){
     initAudio();
-
     if(audioCtx&&masterGain){
       masterGain.gain.setTargetAtTime(.75,audioCtx.currentTime,.05);
       document.getElementById("soundBtn").textContent="🔊 SOUND: AN";
-
       if(running)startEngine();
       tone(500,750,.15,"sine",.15);
     }
@@ -259,21 +242,17 @@ document.getElementById("soundBtn").addEventListener("click",()=>{
     if(masterGain&&audioCtx){
       masterGain.gain.setTargetAtTime(0,audioCtx.currentTime,.05);
     }
-
     stopEngine();
     document.getElementById("soundBtn").textContent="🔇 SOUND: AUS";
   }
 });
 
-// =====================================
 // SZENE UND GRUNDEINSTELLUNGEN
-// =====================================
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x78bce8);
 scene.fog=new THREE.Fog(0x78bce8,450,2200);
 
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,3000);
-
 const renderer=new THREE.WebGLRenderer({
   antialias:false,
   powerPreference:"high-performance"
@@ -283,7 +262,6 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));
 document.body.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xffffff,0x526477,2));
-
 const sun=new THREE.DirectionalLight(0xffffff,1.5);
 sun.position.set(-100,250,100);
 scene.add(sun);
@@ -313,35 +291,28 @@ let missileTimer=0;
 
 const radarCanvas=document.getElementById("radar");
 const radarCtx=radarCanvas.getContext("2d");
-
 const fireGeometry=new THREE.SphereGeometry(1,8,8);
 const smokeGeometry=new THREE.SphereGeometry(1,7,6);
 const sparkGeometry=new THREE.SphereGeometry(.16,5,5);
 
-// =====================================
 // BODEN
-// =====================================
 function createGround(){
   const ground=new THREE.Mesh(
     new THREE.PlaneGeometry(8000,8000),
     new THREE.MeshStandardMaterial({color:0x477d38,roughness:1})
   );
-
   ground.rotation.x=-Math.PI/2;
   ground.position.set(0,BASE_Y,0);
   scene.add(ground);
 }
 
-// =====================================
 // SPIELERFLUGZEUG
-// =====================================
 function createPlayer(){
   player=new THREE.Group();
 
   const bodyMat=new THREE.MeshStandardMaterial({
     color:0xdddddd,metalness:.5,roughness:.35
   });
-
   const wingMat=new THREE.MeshStandardMaterial({
     color:0x1767c2,metalness:.3,roughness:.45
   });
@@ -352,9 +323,7 @@ function createPlayer(){
   body.rotation.x=Math.PI/2;
   player.add(body);
 
-  const nose=new THREE.Mesh(
-    new THREE.ConeGeometry(.65,2,8),bodyMat
-  );
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(.65,2,8),bodyMat);
   nose.rotation.x=-Math.PI/2;
   nose.position.z=-4.3;
   player.add(nose);
@@ -369,19 +338,13 @@ function createPlayer(){
   cockpit.position.set(0,.65,-.7);
   player.add(cockpit);
 
-  player.add(new THREE.Mesh(
-    new THREE.BoxGeometry(13,.22,2.4),wingMat
-  ));
+  player.add(new THREE.Mesh(new THREE.BoxGeometry(13,.22,2.4),wingMat));
 
-  const tail=new THREE.Mesh(
-    new THREE.BoxGeometry(4,.2,1.5),wingMat
-  );
+  const tail=new THREE.Mesh(new THREE.BoxGeometry(4,.2,1.5),wingMat);
   tail.position.z=2.7;
   player.add(tail);
 
-  const fin=new THREE.Mesh(
-    new THREE.BoxGeometry(.25,1.8,1.6),wingMat
-  );
+  const fin=new THREE.Mesh(new THREE.BoxGeometry(.25,1.8,1.6),wingMat);
   fin.position.set(0,1,2.7);
   player.add(fin);
 
@@ -389,9 +352,7 @@ function createPlayer(){
   scene.add(player);
 }
 
-// =====================================
 // BERGE
-// =====================================
 function createMountains(){
   const count=110;
   const geo=new THREE.ConeGeometry(1,1,7);
@@ -412,11 +373,9 @@ function createMountains(){
     dummy.scale.set(radius,height,radius);
     dummy.rotation.set(0,rand(0,Math.PI*2),0);
     dummy.updateMatrix();
-
     mesh.setMatrixAt(i,dummy.matrix);
     mountains.push({x,z,height,radius});
   }
-
   scene.add(mesh);
 }
 
@@ -429,7 +388,6 @@ function checkMountainCollisions(){
   for(const m of mountains){
     const dx=px-m.x;
     const dz=pz-m.z;
-
     if(Math.abs(dx)>m.radius+r||Math.abs(dz)>m.radius+r)continue;
 
     const radial=Math.hypot(dx,dz);
@@ -437,28 +395,22 @@ function checkMountainCollisions(){
 
     const bottom=BASE_Y;
     const top=BASE_Y+m.height;
-
     const vx=-m.radius;
     const vy=m.height;
     const wx=radial-m.radius;
     const wy=py-bottom;
-
     const t=clamp((wx*vx+wy*vy)/(vx*vx+vy*vy),0,1);
-
     const closestR=m.radius+t*vx;
     const closestY=bottom+t*vy;
     const distance=Math.hypot(radial-closestR,py-closestY);
 
     let inside=false;
-
     if(py>=bottom&&py<=top){
       inside=radial<=m.radius*(top-py)/m.height;
     }
-
     if(py<bottom&&radial<=m.radius)inside=true;
     if(inside||distance<=r)return true;
   }
-
   return false;
 }
 
@@ -468,14 +420,11 @@ function checkGroundCollision(){
     player.position.y<=BASE_Y+1.8;
 }
 
-// =====================================
 // WOLKEN
-// =====================================
 function createClouds(){
   const count=180;
   const geo=new THREE.SphereGeometry(1,6,5);
   const mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
-
   const mesh=new THREE.InstancedMesh(geo,mat,count);
   mesh.frustumCulled=false;
 
@@ -485,63 +434,50 @@ function createClouds(){
       rand(120,280),
       rand(-WORLD*2,WORLD)
     );
-
     const s=rand(8,22);
     dummy.scale.set(s*2,s,s);
     dummy.rotation.set(0,rand(0,6),0);
     dummy.updateMatrix();
     mesh.setMatrixAt(i,dummy.matrix);
   }
-
   scene.add(mesh);
 }
 
-// =====================================
-// DEZENTE RAKETEN-KONDENSSTREIFEN
-// =====================================
+// EXTREM SCHWACHE RAKETEN-KONDENSSTREIFEN
 function createMissileTrail(position,direction){
   const material=new THREE.MeshBasicMaterial({
     color:0xffffff,
     transparent:true,
-    opacity:0.012,
+    opacity:0.0005,
     depthWrite:false
   });
 
   const mesh=new THREE.Mesh(smokeGeometry,material);
   mesh.position.copy(position);
-  mesh.scale.set(.10,.10,.9);
-
+  mesh.scale.set(.025,.025,.35);
   mesh.quaternion.setFromUnitVectors(
     new THREE.Vector3(0,0,1),
     direction.clone().negate()
   );
-
   scene.add(mesh);
 
   missileTrails.push({
     mesh,
-    life:.45,
-    maxLife:.45
+    life:.12,
+    maxLife:.12
   });
 }
 
 function updateMissileTrails(dt){
   for(let i=missileTrails.length-1;i>=0;i--){
     const p=missileTrails[i];
-
     p.life-=dt;
 
     const progress=1-clamp(p.life/p.maxLife,0,1);
+    p.mesh.material.opacity=.0005*(1-progress);
 
-    p.mesh.material.opacity=.012*(1-progress);
-
-    const size=.10+progress*.12;
-
-    p.mesh.scale.set(
-      size,
-      size,
-      .9+progress*.7
-    );
+    const size=.025+progress*.015;
+    p.mesh.scale.set(size,size,.35+progress*.15);
 
     if(p.life<=0){
       scene.remove(p.mesh);
@@ -551,9 +487,7 @@ function updateMissileTrails(dt){
   }
 }
 
-// =====================================
 // EXPLOSIONEN
-// =====================================
 function createExplosion(position,size=1){
   soundExplosion();
 
@@ -564,7 +498,6 @@ function createExplosion(position,size=1){
   const fireMaterial=new THREE.MeshBasicMaterial({
     color:0xff6a18,transparent:true,opacity:.95,depthWrite:false
   });
-
   const fireball=new THREE.Mesh(fireGeometry,fireMaterial);
   fireball.scale.setScalar(.5);
   group.add(fireball);
@@ -572,19 +505,16 @@ function createExplosion(position,size=1){
   const coreMaterial=new THREE.MeshBasicMaterial({
     color:0xfff1b0,transparent:true,opacity:1,depthWrite:false
   });
-
   const core=new THREE.Mesh(fireGeometry,coreMaterial);
   core.scale.setScalar(.25);
   group.add(core);
 
   const particles=[];
-
   for(let i=0;i<22;i++){
     const material=new THREE.MeshBasicMaterial({
       color:Math.random()>.5?0xffa52b:0xffe0a0,
       transparent:true,opacity:1,depthWrite:false
     });
-
     const mesh=new THREE.Mesh(sparkGeometry,material);
     mesh.position.set(rand(-.5,.5),rand(-.5,.5),rand(-.5,.5));
     mesh.scale.setScalar(rand(.7,1.5)*size);
@@ -594,18 +524,14 @@ function createExplosion(position,size=1){
       rand(-1,1),rand(-1,1),rand(-1,1)
     ).normalize().multiplyScalar(rand(18,65)*size);
 
-    particles.push({
-      mesh,velocity,life:rand(.45,1.15),maxLife:1.15
-    });
+    particles.push({mesh,velocity,life:rand(.45,1.15),maxLife:1.15});
   }
 
   const smoke=[];
-
   for(let i=0;i<9;i++){
     const material=new THREE.MeshBasicMaterial({
       color:0x454545,transparent:true,opacity:.55,depthWrite:false
     });
-
     const mesh=new THREE.Mesh(smokeGeometry,material);
     mesh.position.set(rand(-1,1),rand(-1,1),rand(-1,1));
     mesh.scale.setScalar(rand(.5,1.1)*size);
@@ -622,7 +548,6 @@ function createExplosion(position,size=1){
 
   const light=new THREE.PointLight(0xff8a32,9,90*size,2);
   group.add(light);
-
   explosions.push({
     group,fireball,core,fireMaterial,coreMaterial,
     particles,smoke,light,age:0,duration:3
@@ -633,15 +558,12 @@ function updateExplosions(dt){
   for(let i=explosions.length-1;i>=0;i--){
     const ex=explosions[i];
     ex.age+=dt;
-
     const t=ex.age/ex.duration;
 
     ex.fireball.scale.setScalar(.5+t*8);
     ex.fireMaterial.opacity=Math.max(0,1-t*2.3);
-
     ex.core.scale.setScalar(.25+t*3);
     ex.coreMaterial.opacity=Math.max(0,1-t*9);
-
     ex.light.intensity=Math.max(0,9-t*15);
     ex.light.distance=Math.max(0,90-t*100);
 
@@ -656,29 +578,23 @@ function updateExplosions(dt){
       s.mesh.position.addScaledVector(s.velocity,dt);
       s.velocity.multiplyScalar(Math.exp(-.5*dt));
       s.life-=dt;
-
       const progress=1-clamp(s.life/s.maxLife,0,1);
       const scale=s.initialScale*(1+progress*3);
-
       s.mesh.scale.setScalar(scale);
       s.mesh.material.opacity=.55*clamp(s.life/s.maxLife,0,1);
     }
 
     if(ex.age>=ex.duration){
       scene.remove(ex.group);
-
       for(const child of ex.group.children){
         if(child.material)child.material.dispose();
       }
-
       explosions.splice(i,1);
     }
   }
 }
 
-// =====================================
 // GEGNER
-// =====================================
 function makeEnemy(){
   const group=new THREE.Group();
 
@@ -688,7 +604,6 @@ function makeEnemy(){
       color:0x9e2424,metalness:.3,roughness:.5
     })
   );
-
   body.rotation.x=Math.PI/2;
   group.add(body);
 
@@ -711,13 +626,11 @@ function makeEnemy(){
     velocity:new THREE.Vector3(),
     previousPosition:group.position.clone()
   });
-
   scene.add(group);
 }
 
 function updateEnemies(dt){
   enemyTimer-=dt;
-
   if(enemyTimer<=0&&enemies.length<7){
     makeEnemy();
     enemyTimer=rand(2.5,4.5);
@@ -726,34 +639,23 @@ function updateEnemies(dt){
   for(let i=enemies.length-1;i>=0;i--){
     const e=enemies[i];
     const p=e.mesh.position;
-
     e.previousPosition.copy(p);
 
     const dir=player.position.clone().sub(p).normalize();
     p.addScaledVector(dir,dt*48);
-
     e.velocity.copy(p).sub(e.previousPosition).divideScalar(Math.max(dt,.001));
-
     e.mesh.lookAt(player.position);
     e.fire-=dt;
 
     if(e.fire<=0){
       const direction=player.position.clone().sub(p).normalize();
-
       const mesh=new THREE.Mesh(
         new THREE.SphereGeometry(1.1,6,6),
         new THREE.MeshBasicMaterial({color:0xff4422})
       );
-
       mesh.position.copy(p);
       scene.add(mesh);
-
-      enemyShots.push({
-        mesh,
-        velocity:direction.multiplyScalar(155),
-        life:5
-      });
-
+      enemyShots.push({mesh,velocity:direction.multiplyScalar(155),life:5});
       e.fire=rand(1.8,3.2);
     }
 
@@ -767,14 +669,12 @@ function updateEnemies(dt){
 function damageEnemy(enemy,points=100){
   const index=enemies.indexOf(enemy);
   if(index===-1)return;
-
   enemy.hp--;
 
   if(enemy.hp<=0){
     createExplosion(enemy.mesh.position.clone(),1.15);
     scene.remove(enemy.mesh);
     enemies.splice(index,1);
-
     score+=points;
     document.getElementById("score").textContent=score;
   }
@@ -783,25 +683,19 @@ function damageEnemy(enemy,points=100){
 function findNearestEnemy(){
   let nearest=null;
   let nearestDistance=650;
-
   for(const e of enemies){
     const distance=player.position.distanceTo(e.mesh.position);
-
     if(distance<nearestDistance){
       nearest=e;
       nearestDistance=distance;
     }
   }
-
   return nearest;
 }
 
-// =====================================
 // GELENKTE RAKETEN
-// =====================================
 function launchGuidedMissile(){
   if(!running||missileTimer>0)return;
-
   const target=findNearestEnemy();
 
   if(!target){
@@ -810,46 +704,35 @@ function launchGuidedMissile(){
   }
 
   soundLaunch();
-
   const group=new THREE.Group();
 
   const missileMat=new THREE.MeshStandardMaterial({
     color:0xdce8ef,metalness:.7,roughness:.3
   });
-
   const body=new THREE.Mesh(
     new THREE.CylinderGeometry(.25,.32,3,8),missileMat
   );
-
   body.rotation.x=Math.PI/2;
   group.add(body);
 
   const nose=new THREE.Mesh(
     new THREE.ConeGeometry(.3,.9,8),
-    new THREE.MeshStandardMaterial({
-      color:0xff5533,metalness:.3
-    })
+    new THREE.MeshStandardMaterial({color:0xff5533,metalness:.3})
   );
-
   nose.rotation.x=-Math.PI/2;
   nose.position.z=-1.9;
   group.add(nose);
 
-  const finMat=new THREE.MeshStandardMaterial({
-    color:0x777f88,metalness:.5
-  });
-
+  const finMat=new THREE.MeshStandardMaterial({color:0x777f88,metalness:.5});
   for(let i=0;i<4;i++){
     const fin=new THREE.Mesh(
       new THREE.BoxGeometry(.9,.12,.65),finMat
     );
-
     fin.position.set(
       Math.cos(i*Math.PI/2)*.38,
       Math.sin(i*Math.PI/2)*.38,
       1
     );
-
     group.add(fin);
   }
 
@@ -870,19 +753,15 @@ function launchGuidedMissile(){
   });
 
   missileTimer=1.5;
-
   document.getElementById("missileStatus").textContent="RAKETE UNTERWEGS";
 }
 
 function distancePointToSegment(point,a,b){
   const ab=b.clone().sub(a);
   const lengthSq=ab.lengthSq();
-
   if(lengthSq<.000001)return point.distanceTo(a);
-
   const t=clamp(point.clone().sub(a).dot(ab)/lengthSq,0,1);
   const closest=a.clone().addScaledVector(ab,t);
-
   return point.distanceTo(closest);
 }
 
@@ -900,7 +779,6 @@ function updateMissiles(dt){
       const target=m.target;
       const targetPosition=target.mesh.position.clone();
       const distance=m.mesh.position.distanceTo(targetPosition);
-
       const travelTime=distance/340;
       const predictionTime=clamp(travelTime*.9,0,1.1);
 
@@ -909,21 +787,18 @@ function updateMissiles(dt){
 
       const desired=predictedPosition.sub(m.mesh.position).normalize();
       const steering=1-Math.exp(-9*dt);
-
       m.direction.lerp(desired,steering).normalize();
     }
 
     m.mesh.position.addScaledVector(m.direction,340*dt);
 
-    // Sehr dezente Kondensstreifen, nur alle 0,06 Sekunden
+    // Extrem dezente Kondensstreifen: seltener erzeugt
     m.trailTimer-=dt;
-
     if(m.trailTimer<=0){
       const trailPosition=m.mesh.position.clone()
         .addScaledVector(m.direction,-3);
-
       createMissileTrail(trailPosition,m.direction);
-      m.trailTimer=.06;
+      m.trailTimer=.18;
     }
 
     m.mesh.lookAt(m.mesh.position.clone().add(m.direction));
@@ -934,7 +809,6 @@ function updateMissiles(dt){
     if(m.target&&enemies.includes(m.target)){
       const targetStart=m.target.previousPosition.clone();
       const targetEnd=m.target.mesh.position.clone();
-
       const relativeStart=oldMissilePosition.sub(targetStart);
       const relativeEnd=m.mesh.position.clone().sub(targetEnd);
 
@@ -945,37 +819,30 @@ function updateMissiles(dt){
       if(distance<10){
         const impactPosition=m.target.mesh.position.clone();
         damageEnemy(m.target,150);
-
         if(enemies.includes(m.target)){
           createExplosion(impactPosition,1.1);
         }
-
         hit=true;
       }
     }
 
     if(hit||m.life<=0){
       if(!hit)createExplosion(m.mesh.position.clone(),.45);
-
       scene.remove(m.mesh);
       missiles.splice(i,1);
     }
   }
 
   if(missileTimer>0)missileTimer-=dt;
-
   if(missileTimer<=0){
     document.getElementById("missileStatus").textContent="RAKETE BEREIT";
   }
 }
 
-// =====================================
 // GEGNERGESCHOSSE
-// =====================================
 function updateEnemyShots(dt){
   for(let i=enemyShots.length-1;i>=0;i--){
     const s=enemyShots[i];
-
     s.mesh.position.addScaledVector(s.velocity,dt);
     s.life-=dt;
 
@@ -994,9 +861,7 @@ function updateEnemyShots(dt){
   }
 }
 
-// =====================================
 // RADAR
-// =====================================
 function drawRadar(){
   const ctx=radarCtx;
   const w=radarCanvas.width;
@@ -1017,7 +882,6 @@ function drawRadar(){
 
   ctx.strokeStyle="#176d69";
   ctx.lineWidth=1;
-
   for(const r of [radius*.33,radius*.66,radius]){
     ctx.beginPath();
     ctx.arc(cx,cy,r,0,Math.PI*2);
@@ -1042,10 +906,8 @@ function drawRadar(){
     for(const e of enemies){
       const dx=e.mesh.position.x-player.position.x;
       const dz=e.mesh.position.z-player.position.z;
-
       const radarX=dx*Math.cos(yaw)-dz*Math.sin(yaw);
       const radarY=dx*Math.sin(yaw)+dz*Math.cos(yaw);
-
       const px=cx+(radarX/range)*radius;
       const py=cy+(radarY/range)*radius;
 
@@ -1055,7 +917,6 @@ function drawRadar(){
       ctx.beginPath();
       ctx.arc(px,py,5,0,Math.PI*2);
       ctx.fill();
-
       ctx.strokeStyle="#ffaaaa";
       ctx.lineWidth=1;
       ctx.stroke();
@@ -1072,7 +933,6 @@ function drawRadar(){
   }
 
   ctx.restore();
-
   ctx.strokeStyle="#48d9ed";
   ctx.lineWidth=3;
   ctx.beginPath();
@@ -1080,19 +940,14 @@ function drawRadar(){
   ctx.stroke();
 }
 
-// =====================================
 // FLUGSTEUERUNG
-// =====================================
 function updateFlight(dt){
   const verticalInput=(keys.w?1:0)-(keys.s?1:0);
   const horizontalInput=(keys.d?1:0)-(keys.a?1:0);
-
   const targetPitch=verticalInput*.45;
   pitch=THREE.MathUtils.damp(pitch,targetPitch,2.5,dt);
-
   const targetRoll=-horizontalInput*.75;
   roll=THREE.MathUtils.damp(roll,targetRoll,3.5,dt);
-
   yaw+=Math.sin(roll)*1.15*dt;
 
   const forward=new THREE.Vector3(
@@ -1102,7 +957,6 @@ function updateFlight(dt){
   ).normalize();
 
   player.position.addScaledVector(forward,speed*dt);
-
   player.rotation.order="YXZ";
   player.rotation.y=yaw;
   player.rotation.x=pitch;
@@ -1110,33 +964,21 @@ function updateFlight(dt){
 
   const cameraOffset=new THREE.Vector3(0,8,22);
   cameraOffset.applyQuaternion(player.quaternion);
-
   const desiredCamera=player.position.clone().add(cameraOffset);
-
-  camera.position.lerp(
-    desiredCamera,1-Math.exp(-4*dt)
-  );
-
-  camera.lookAt(
-    player.position.clone().addScaledVector(forward,45)
-  );
+  camera.position.lerp(desiredCamera,1-Math.exp(-4*dt));
+  camera.lookAt(player.position.clone().addScaledVector(forward,45));
 }
 
-// =====================================
 // LEBEN UND GAME OVER
-// =====================================
 function loseLife(){
   if(!running)return;
-
   lives--;
   document.getElementById("lives").textContent=lives;
-
   if(lives<=0)endGame();
 }
 
 function endGame(){
   if(!running)return;
-
   running=false;
   stopEngine();
   soundGameOver();
@@ -1146,54 +988,42 @@ function endGame(){
     <p>Dein Punktestand: ${score}</p>
     <button id="restartBtn">NOCHMAL SPIELEN</button>
   `;
-
   document.getElementById("overlay").style.display="flex";
   document.getElementById("restartBtn").onclick=restartGame;
 }
 
-// =====================================
 // HUD
-// =====================================
 function updateHUD(){
   document.getElementById("speed").textContent=(speed/115).toFixed(1);
 }
 
-// =====================================
 // OBJEKTE AUFRÄUMEN
-// =====================================
 function clearObjects(){
   for(const e of enemies)scene.remove(e.mesh);
   for(const s of enemyShots)scene.remove(s.mesh);
   for(const m of missiles)scene.remove(m.mesh);
-
   for(const p of missileTrails){
     scene.remove(p.mesh);
     p.mesh.material.dispose();
   }
-
   enemies.length=0;
   enemyShots.length=0;
   missiles.length=0;
   missileTrails.length=0;
 }
 
-// =====================================
 // NEUSTART
-// =====================================
 function restartGame(){
   initAudio();
   stopEngine();
-
   clearObjects();
 
   for(const ex of explosions){
     scene.remove(ex.group);
-
     for(const child of ex.group.children){
       if(child.material)child.material.dispose();
     }
   }
-
   explosions.length=0;
 
   score=0;
@@ -1207,14 +1037,12 @@ function restartGame(){
   missileTimer=0;
 
   for(const key in keys)keys[key]=false;
-
   player.position.set(0,35,0);
   player.rotation.set(0,0,0);
 
   document.getElementById("score").textContent=score;
   document.getElementById("lives").textContent=lives;
   document.getElementById("missileStatus").textContent="RAKETE BEREIT";
-
   updateHUD();
 
   running=true;
@@ -1224,33 +1052,26 @@ function restartGame(){
     soundStart();
     startEngine();
   }
-
   clock.getDelta();
 }
 
 document.getElementById("startBtn").onclick=restartGame;
 
-// =====================================
 // TASTATUR
-// =====================================
 window.addEventListener("keydown",e=>{
   const key=e.key.toLowerCase();
-
   if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(key)){
     e.preventDefault();
   }
-
   keys[key]=true;
 
   if(key==="r"&&running&&!e.repeat){
     launchGuidedMissile();
   }
-
   if(key==="+"||key==="="){
     speed=clamp(speed+15,60,220);
     updateHUD();
   }
-
   if(key==="-"){
     speed=clamp(speed-15,60,220);
     updateHUD();
@@ -1265,12 +1086,9 @@ window.addEventListener("blur",()=>{
   for(const k in keys)keys[k]=false;
 });
 
-// =====================================
 // TOUCH-STEUERUNG
-// =====================================
 function bindTouch(id,key){
   const el=document.getElementById(id);
-
   el.addEventListener("pointerdown",e=>{
     e.preventDefault();
     keys[key]=true;
@@ -1284,7 +1102,6 @@ function bindTouch(id,key){
 
   el.addEventListener("pointerup",release);
   el.addEventListener("pointercancel",release);
-
   el.addEventListener("lostpointercapture",()=>{
     keys[key]=false;
   });
@@ -1300,12 +1117,9 @@ document.getElementById("missileBtn").addEventListener("pointerdown",e=>{
   launchGuidedMissile();
 });
 
-// =====================================
 // SPIELSCHLEIFE
-// =====================================
 function animate(){
   requestAnimationFrame(animate);
-
   const dt=Math.min(clock.getDelta(),.04);
 
   if(running){
@@ -1321,51 +1135,40 @@ function animate(){
       updateEnemies(dt);
       updateEnemyShots(dt);
       updateMissiles(dt);
-
       collisionTimer-=dt;
 
       if(collisionTimer<=0){
         collisionTimer=.025;
-
         if(checkMountainCollisions()){
           createExplosion(player.position.clone(),1.3);
           endGame();
         }
       }
-
       updateHUD();
     }
   }
 
   updateExplosions(dt);
   updateMissileTrails(dt);
-
   drawRadar();
   renderer.render(scene,camera);
 }
 
-// =====================================
 // FENSTERGRÖSSE
-// =====================================
 window.addEventListener("resize",()=>{
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
-
   renderer.setSize(innerWidth,innerHeight);
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));
 });
 
-// =====================================
 // SPIEL INITIALISIEREN
-// =====================================
 createGround();
 createPlayer();
 createMountains();
 createClouds();
-
 camera.position.set(0,45,30);
 camera.lookAt(0,35,-40);
-
 animate();
 </script>
 </body>
