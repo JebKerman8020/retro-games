@@ -442,21 +442,32 @@ function createClouds(){
   scene.add(mesh);
 }
 
-// RAKETEN-KONDENSSTREIFEN – EXTRA SICHTBARER TEST
+// RAKETEN-KONDENSSTREIFEN – TÜRKISE 3D-RAUCHWOLKEN
 function createMissileTrail(position,direction){
-  const material=new THREE.MeshBasicMaterial({
-    color:0x00eaff,
+  const material=new THREE.MeshStandardMaterial({
+    color:0x00cfe8,
+    emissive:0x007f99,
+    emissiveIntensity:.65,
+    roughness:.8,
+    metalness:0,
     transparent:true,
-    opacity:.95,
-    depthWrite:false,
-    blending:THREE.AdditiveBlending
+    opacity:.48,
+    depthWrite:false
   });
 
-  const mesh=new THREE.Mesh(smokeGeometry,material);
+  const mesh=new THREE.Mesh(
+    new THREE.SphereGeometry(1,12,10),
+    material
+  );
+
   mesh.position.copy(position);
 
-  // Sehr große, leuchtende Rauchwolken
-  mesh.scale.set(1.4,1.4,16);
+  // Runde, dreidimensionale Rauchwolke statt eines flachen Streifens
+  mesh.scale.set(.95,.95,1.8);
+
+  // Leichte zufällige Variation sorgt für einen natürlichen Rauch-Look
+  const variation=rand(.8,1.2);
+  mesh.scale.multiplyScalar(variation);
 
   mesh.quaternion.setFromUnitVectors(
     new THREE.Vector3(0,0,1),
@@ -467,8 +478,9 @@ function createMissileTrail(position,direction){
 
   missileTrails.push({
     mesh,
-    life:1.8,
-    maxLife:1.8
+    life:1.25,
+    maxLife:1.25,
+    baseScale:variation
   });
 }
 
@@ -478,17 +490,20 @@ function updateMissileTrails(dt){
     p.life-=dt;
 
     const progress=1-clamp(p.life/p.maxLife,0,1);
+    const fade=1-progress;
 
-    // Leuchtender Streifen wird langsam transparenter
-    p.mesh.material.opacity=.95*(1-progress);
+    // Türkiser Rauch verblasst weich
+    p.mesh.material.opacity=.48*fade;
+    p.mesh.material.emissiveIntensity=.65*fade;
 
-    // Rauchwolke wächst beim Verblassen
-    const size=1.4+progress*1.2;
-    const length=16+progress*8;
+    // Die Wolke wird beim Verblassen etwas größer und runder
+    const size=p.baseScale*(.95+progress*.75);
+    const length=p.baseScale*(1.8+progress*1.1);
     p.mesh.scale.set(size,size,length);
 
     if(p.life<=0){
       scene.remove(p.mesh);
+      p.mesh.geometry.dispose();
       p.mesh.material.dispose();
       missileTrails.splice(i,1);
     }
@@ -800,13 +815,13 @@ function updateMissiles(dt){
 
     m.mesh.position.addScaledVector(m.direction,340*dt);
 
-    // Extrem dichter Kondensstreifen
+    // Dichter, dreidimensionaler Kondensstreifen
     m.trailTimer-=dt;
     if(m.trailTimer<=0){
       const trailPosition=m.mesh.position.clone()
         .addScaledVector(m.direction,-3);
       createMissileTrail(trailPosition,m.direction);
-      m.trailTimer=.02;
+      m.trailTimer=.012;
     }
 
     m.mesh.lookAt(m.mesh.position.clone().add(m.direction));
@@ -1012,6 +1027,7 @@ function clearObjects(){
   for(const m of missiles)scene.remove(m.mesh);
   for(const p of missileTrails){
     scene.remove(p.mesh);
+    p.mesh.geometry.dispose();
     p.mesh.material.dispose();
   }
   enemies.length=0;
