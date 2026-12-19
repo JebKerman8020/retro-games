@@ -503,14 +503,15 @@ function createMissileTrail(position,direction){
   const material=new THREE.MeshBasicMaterial({
     color:0xffffff,
     transparent:true,
-    opacity:.85,
+    opacity:.12,
     depthWrite:false
   });
 
   const mesh=new THREE.Mesh(smokeGeometry,material);
   mesh.position.copy(position);
 
-  mesh.scale.set(.65,.65,3.5);
+  // Dünnere Kondensstreifen
+  mesh.scale.set(.25,.25,2.2);
 
   mesh.quaternion.setFromUnitVectors(
     new THREE.Vector3(0,0,1),
@@ -534,12 +535,12 @@ function updateMissileTrails(dt){
 
     const progress=1-clamp(p.life/p.maxLife,0,1);
 
-    p.mesh.material.opacity=.85*(1-progress);
+    p.mesh.material.opacity=.12*(1-progress);
 
     p.mesh.scale.set(
-      .65+progress*1.5,
-      .65+progress*1.5,
-      3.5+progress*4
+      .25+progress*.45,
+      .25+progress*.45,
+      2.2+progress*2
     );
 
     if(p.life<=0){
@@ -913,7 +914,7 @@ function updateMissiles(dt){
 
     m.mesh.position.addScaledVector(m.direction,340*dt);
 
-    // Rauchstreifen hinter der Rakete
+    // Dezenter Rauchstreifen hinter der Rakete
     const trailPosition=m.mesh.position.clone()
       .addScaledVector(m.direction,-3);
 
