@@ -1,0 +1,801 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>T2003 – Lost Colony</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#030713;color:#eafaff;font-family:monospace;overflow:hidden}
+canvas{width:100vw;height:100vh;display:block;object-fit:contain;image-rendering:pixelated}
+#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:5px;pointer-events:none;font-size:12px;font-weight:bold;text-shadow:2px 2px #000}
+.pill{background:#06182be8;border:2px solid #36c8e8;padding:7px}
+#controls{position:fixed;bottom:12px;left:0;right:0;display:flex;justify-content:space-between;padding:0 12px}
+.group{display:flex;gap:7px}
+button{background:#092b49dd;color:#dffaff;border:2px solid #42d7f2;border-radius:8px;font-size:20px;min-width:48px;height:52px;touch-action:none}
+#overlay{position:fixed;inset:0;background:#020817ef;display:flex;align-items:center;justify-content:center;text-align:center}
+#panel{background:#0b1d32;border:2px solid #4bdcf3;padding:25px;max-width:400px}
+h1{color:#ff514b;font-size:38px}
+.small{color:#9ac6d5;font-size:12px;line-height:1.7}
+</style>
+</head>
+<body>
+
+<canvas id="game" width="480" height="270"></canvas>
+
+<div id="hud">
+<div class="pill">T2003 // <span id="levelname">ORBITAL BASE</span></div>
+<div class="pill">ENERGIE: <span id="energy">100</span></div>
+<div class="pill">LEBEN: <span id="life">3</span></div>
+<div class="pill">PUNKTE: <span id="score">0</span></div>
+</div>
+
+<div id="controls">
+<div class="group">
+<button id="left">◀</button>
+<button id="right">▶</button>
+</div>
+<div class="group">
+<button id="jump">▲</button>
+<button id="shoot">✦</button>
+<button id="dash">⚡</button>
+</div>
+</div>
+
+<div id="overlay">
+<div id="panel">
+<h1>T2003</h1>
+<h2>LOST COLONY</h2>
+<p>Die Kolonie ist verloren. Deine Mission beginnt jetzt.</p>
+<p class="small">
+A/D oder Pfeile: Laufen<br>
+Leertaste: Springen<br>
+J: Schießen<br>
+K: Dash
+</p>
+<button id="start">MISSION STARTEN</button>
+</div>
+</div>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+ctx.imageSmoothingEnabled=false;
+
+const W=480,H=270;
+const keys={},touch={};
+
+const levels=[
+ ["ORBITAL BASE","#08172a","#263b4d","#2ce2ed",1650],
+ ["CRYSTAL CAVERNS","#10112c","#302b50","#b18aff",1850],
+ ["FROST SECTOR","#0b2235","#29485a","#7ceaff",2000],
+ ["CORE CHAMBER","#240f25","#493044","#ff8c62",2200],
+ ["NEBULA RUINS","#17102e","#38254f","#d77bff",2300],
+ ["TOXIC SWAMP","#10251c","#294b36","#8aff65",2450],
+ ["ANCIENT STATION","#201b13","#51402c","#ffd36a",2600],
+ ["THE LAST PLANET","#260d18","#512333","#ff526c",2800],
+ ["COLOSSUS X","#260510","#65152b","#ff3155",1100]
+];
+
+let level=0,score=0,energy=100,lives=3;
+let camera=0,frame=0,state="menu";
+let player,shots=[],enemyShots=[],enemies=[],crystals=[],platforms=[];
+let exitX=0,audio=null,musicTimer=null,musicStep=0;
+let boss=null,bossShots=[],bossActive=false;
+
+function sound(freq=440,duration=.08,type="square"){
+ try{
+  audio ||= new AudioContext();
+  if(audio.state==="suspended")audio.resume();
+
+  const osc=audio.createOscillator();
+  const gain=audio.createGain();
+
+  osc.type=type;
+  osc.frequency.value=freq;
+  gain.gain.setValueAtTime(.035,audio.currentTime);
+  gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);
+
+  osc.connect(gain);
+  gain.connect(audio.destination);
+  osc.start();
+  osc.stop(audio.currentTime+duration);
+ }catch(e){}
+}
+
+// HINTERGRUNDMUSIK
+function startMusic(){
+ if(musicTimer)return;
+
+ audio ||= new AudioContext();
+ audio.resume();
+
+ const melody=[220,262,330,294,220,196,247,294];
+ const bass=[55,55,73,55,65,65,82,65];
+
+ musicTimer=setInterval(()=>{
+  if(!audio||state!=="play")return;
+
+  const now=audio.currentTime;
+  const i=musicStep%melody.length;
+
+  const lead=audio.createOscillator();
+  const leadGain=audio.createGain();
+
+  lead.type="sawtooth";
+  lead.frequency.value=melody[i];
+
+  leadGain.gain.setValueAtTime(.0001,now);
+  leadGain.gain.linearRampToValueAtTime(.045,now+.04);
+  leadGain.gain.exponentialRampToValueAtTime(.0001,now+.35);
+
+  lead.connect(leadGain);
+  leadGain.connect(audio.destination);
+  lead.start(now);
+  lead.stop(now+.36);
+
+  const sub=audio.createOscillator();
+  const subGain=audio.createGain();
+
+  sub.type="triangle";
+  sub.frequency.value=bass[i];
+
+  subGain.gain.setValueAtTime(.07,now);
+  subGain.gain.exponentialRampToValueAtTime(.0001,now+.32);
+
+  sub.connect(subGain);
+  subGain.connect(audio.destination);
+  sub.start(now);
+  sub.stop(now+.34);
+
+  musicStep++;
+ },380);
+}
+
+function resetLevel(){
+ camera=0;
+ shots=[];
+ enemyShots=[];
+ enemies=[];
+ crystals=[];
+ platforms=[];
+ boss=null;
+ bossShots=[];
+ bossActive=(level===8);
+
+ const L=levels[level];
+
+ player={
+  x:28,y:190,vx:0,vy:0,
+  w:18,h:27,face:1,
+  ground:false,anim:0,
+  shoot:0,dash:0,inv:0
+ };
+
+ // Kristallplattformen
+ for(let x=130;x<L[4]-100;x+=115){
+  const py=135+Math.random()*65;
+  const pw=48+Math.random()*28;
+
+  platforms.push({x,y:py,w:pw,h:9});
+
+  crystals.push({
+   x:x+pw/2-4,
+   y:py-19,
+   got:false
+  });
+ }
+
+ // Normale Gegner
+ if(!bossActive){
+  for(let x=300;x<L[4]-100;x+=230){
+   enemies.push({
+    x,y:208,alive:true,
+    vx:-.35,
+    cooldown:60+Math.random()*90
+   });
+  }
+ }
+
+ exitX=L[4]-55;
+
+ // Endboss
+ if(bossActive){
+  boss={
+   x:780,
+   y:145,
+   hp:250,
+   maxHp:250,
+   cooldown:80,
+   attack:0,
+   dir:1
+  };
+ }
+}
+
+function startGame(){
+ level=0;
+ score=0;
+ energy=100;
+ lives=3;
+
+ resetLevel();
+ state="play";
+
+ document.getElementById("overlay").style.display="none";
+ document.getElementById("levelname").textContent=levels[level][0];
+
+ startMusic();
+ sound(520,.12);
+}
+
+document.getElementById("start").onclick=startGame;
+
+// TOUCH-STEUERUNG
+function bind(id){
+ const b=document.getElementById(id);
+
+ b.onpointerdown=e=>{
+  e.preventDefault();
+  touch[id]=true;
+  b.setPointerCapture(e.pointerId);
+ };
+
+ b.onpointerup=()=>touch[id]=false;
+ b.onpointercancel=()=>touch[id]=false;
+ b.onlostpointercapture=()=>touch[id]=false;
+}
+
+["left","right","jump","shoot","dash"].forEach(bind);
+
+addEventListener("keydown",e=>{
+ keys[e.code]=true;
+
+ if(["Space","ArrowLeft","ArrowRight","ArrowUp"].includes(e.code)){
+  e.preventDefault();
+ }
+});
+
+addEventListener("keyup",e=>keys[e.code]=false);
+
+function down(k){return !!keys[k]}
+
+function rect(x,y,w,h,color){
+ ctx.fillStyle=color;
+ ctx.fillRect(Math.round(x),Math.round(y),w,h);
+}
+
+// SPIELER
+function drawPlayer(){
+ const p=player;
+ const x=Math.round(p.x-camera);
+ const y=Math.round(p.y+Math.sin(p.anim)*1);
+ const f=p.face;
+
+ rect(x+(f>0?-3:13),y+8,7,13,"#651c2a");
+ rect(x+(f>0?-2:14),y+10,4,8,"#ff514b");
+
+ const step=p.ground?Math.round(Math.sin(p.anim*1.7)*2):0;
+
+ rect(x+4+step,y+19,5,6,"#9d2834");
+ rect(x+11-step,y+19,5,6,"#9d2834");
+ rect(x+4+step,y+24,6,3,"#252d3d");
+ rect(x+10-step,y+24,7,3,"#252d3d");
+
+ rect(x+3,y+8,13,12,"#b72d39");
+ rect(x+5,y+7,9,12,"#ed5149");
+ rect(x+6,y+10,7,3,"#ffb08a");
+ rect(x+4,y+16,11,3,"#651e30");
+
+ rect(x+3,y+1,13,9,"#b9c7d0");
+ rect(x+5,y,9,3,"#e8f1ed");
+ rect(x+3,y+4,14,5,"#792633");
+ rect(x+(f>0?9:3),y+4,6,3,"#55edff");
+
+ // Gewehr
+ rect(x+(f>0?13:-3),y+12,8,4,"#d3dce0");
+ rect(x+(f>0?18:-7),y+13,5,2,"#6ceaff");
+
+ if(p.shoot>0){
+  rect(x+(f>0?23:-12),y+12,5,3,"#fff3a0");
+ }
+}
+
+// HINTERGRUND
+function background(){
+ const L=levels[level];
+
+ ctx.fillStyle=L[1];
+ ctx.fillRect(0,0,W,H);
+
+ for(let i=0;i<65;i++){
+  let x=((i*83-camera*.12)%520+520)%520;
+  let y=(i*47)%145;
+  rect(x,y,1,1,i%4===0?"#8eeaff":"#526e91");
+ }
+
+ for(let layer=0;layer<3;layer++){
+  let speed=.18+layer*.16;
+  let base=150+layer*23;
+
+  ctx.fillStyle=["#10243a","#142d42","#1b3548"][layer];
+  ctx.beginPath();
+  ctx.moveTo(0,H);
+
+  for(let x=0;x<=W+20;x+=20){
+   let wx=x+camera*speed;
+   let yy=base+Math.sin(wx*.018+layer)*13+Math.sin(wx*.047)*5;
+   ctx.lineTo(x,yy);
+  }
+
+  ctx.lineTo(W,H);
+  ctx.fill();
+ }
+
+ for(let i=0;i<8;i++){
+  let x=((i*95-camera*.32)%570+570)%570-30;
+
+  rect(x,95,22,75,"#142b40");
+  rect(x+4,88,14,8,"#24485b");
+  rect(x+5,112,3,12,"#287b91");
+  rect(x+14,112,3,12,"#287b91");
+ }
+
+ rect(0,228,W,42,L[2]);
+ rect(0,228,W,3,"#4c7584");
+
+ for(let x=0;x<W+20;x+=16){
+  let wx=x+camera;
+  rect(x,235+(wx%3),8,2,"#49616d");
+  rect(x+5,248,5,2,"#172b3d");
+ }
+
+ for(let i=0;i<9;i++){
+  let x=((i*72-camera*.8)%540+540)%540;
+
+  rect(x,205,20,23,"#102334");
+  rect(x+3,210,14,3,"#285366");
+  rect(x+8,216,4,5,L[3]);
+ }
+}
+
+// BOSS ZEICHNEN
+function drawBoss(){
+ if(!bossActive||!boss)return;
+
+ const x=boss.x-camera;
+ const y=boss.y;
+
+ // Schatten
+ rect(x+8,220,78,5,"#180813");
+
+ // Beine
+ rect(x+19,y+60,18,18,"#303447");
+ rect(x+56,y+60,18,18,"#303447");
+ rect(x+13,y+73,27,6,"#8b263b");
+ rect(x+53,y+73,27,6,"#8b263b");
+
+ // Arme
+ rect(x+1,y+20,19,34,"#8b263b");
+ rect(x+72,y+20,19,34,"#8b263b");
+ rect(x-2,y+43,22,13,"#b92b45");
+ rect(x+72,y+43,22,13,"#b92b45");
+
+ // Körper
+ rect(x+12,y+9,69,60,"#571526");
+ rect(x+20,y+3,53,60,"#a51f38");
+ rect(x+25,y+9,43,45,"#d83248");
+
+ // Kopf
+ rect(x+23,y-12,45,28,"#762039");
+ rect(x+29,y-7,33,13,"#b92b45");
+
+ // Augen
+ rect(x+29,y-3,9,6,"#fff0a0");
+ rect(x+51,y-3,9,6,"#fff0a0");
+
+ // Reaktor
+ rect(x+36,y+24,19,22,"#ff3155");
+ rect(x+40,y+28,11,14,"#fff4a8");
+ rect(x+43,y+31,5,8,"#ffffff");
+
+ // Panzerdetails
+ rect(x+16,y+17,10,5,"#e56b72");
+ rect(x+64,y+17,10,5,"#e56b72");
+ rect(x+25,y+54,43,5,"#651526");
+
+ // Boss-Lebensleiste
+ ctx.fillStyle="#180813";
+ ctx.fillRect(100,42,280,13);
+
+ ctx.fillStyle="#ff3155";
+ ctx.fillRect(102,44,276*(boss.hp/boss.maxHp),9);
+
+ ctx.strokeStyle="#ffffff";
+ ctx.lineWidth=1;
+ ctx.strokeRect(100,42,280,13);
+
+ ctx.fillStyle="#ffffff";
+ ctx.font="10px monospace";
+ ctx.fillText("COLOSSUS X",190,35);
+}
+
+// ZEICHNEN
+function draw(){
+ background();
+
+ // Plattformen
+ for(const p of platforms){
+  let x=p.x-camera;
+
+  rect(x,p.y,p.w,p.h,"#607987");
+  rect(x,p.y,p.w,3,"#b0d7d9");
+  rect(x+3,p.y+3,p.w-6,3,levels[level][3]);
+ }
+
+ // Kristalle
+ for(const a of crystals){
+  if(a.got)continue;
+
+  let x=a.x-camera;
+  let y=a.y+Math.sin(frame*.08+a.x)*2;
+
+  rect(x+4,y,5,3,"#d8ffff");
+  rect(x+2,y+3,9,8,levels[level][3]);
+  rect(x+4,y+11,5,3,"#347d9b");
+ }
+
+ // Ausgang
+ let ex=exitX-camera;
+
+ rect(ex,174,26,54,"#243d53");
+ rect(ex+4,178,18,46,"#102638");
+ rect(ex+7,181,12,40,levels[level][3]);
+ rect(ex+10,185,5,32,"#d7ffff");
+
+ // Gegner
+ for(const e of enemies){
+  if(!e.alive)continue;
+
+  let x=e.x-camera;
+
+  rect(x+3,e.y+4,12,13,"#627d80");
+  rect(x+1,e.y+7,4,7,"#8da7a4");
+  rect(x+5,e.y+2,8,6,"#8ea5a3");
+  rect(x+6,e.y+4,3,2,"#ff6b58");
+  rect(x+11,e.y+4,3,2,"#ff6b58");
+  rect(x+4,e.y+16,4,3,"#26394b");
+  rect(x+11,e.y+16,4,3,"#26394b");
+
+  rect(x+13,e.y+10,8,3,"#b8c9d1");
+  rect(x+19,e.y+11,4,2,"#ff526c");
+ }
+
+ // Gegnerische Projektile
+ for(const s of enemyShots){
+  let x=s.x-camera;
+  rect(x,s.y,8,5,"#ff526c");
+  rect(x+2,s.y+1,4,2,"#fff0b0");
+ }
+
+ // Eigene Projektile
+ for(const s of shots){
+  rect(s.x-camera,s.y,10,3,"#fff2a0");
+  rect(s.x-camera+2,s.y-1,5,1,"#5cf5ff");
+ }
+
+ // Boss-Projektile
+ for(const s of bossShots){
+  let x=s.x-camera;
+
+  if(s.type==="orb"){
+   rect(x,s.y,13,9,"#ff3155");
+   rect(x+3,s.y+2,7,5,"#fff0a0");
+  }else{
+   rect(x,s.y,22,8,"#ff3155");
+   rect(x+4,s.y+2,14,4,"#fff0a0");
+  }
+ }
+
+ drawBoss();
+
+ if(player.inv%6<3)drawPlayer();
+}
+
+// SPIELLOGIK
+function update(){
+ if(state!=="play")return;
+
+ frame++;
+ const p=player;
+
+ const left=down("ArrowLeft")||down("KeyA")||touch.left;
+ const right=down("ArrowRight")||down("KeyD")||touch.right;
+
+ if(left){p.vx-=.42;p.face=-1;}
+ if(right){p.vx+=.42;p.face=1;}
+
+ if(!left&&!right)p.vx*=.78;
+
+ p.vx=Math.max(-2.4,Math.min(2.4,p.vx));
+
+ // Springen
+ if((down("Space")||down("ArrowUp")||down("KeyW")||touch.jump)&&p.ground){
+  p.vy=-6.4;
+  p.ground=false;
+  sound(240,.09,"triangle");
+ }
+
+ // Dash
+ if((down("KeyK")||touch.dash)&&p.dash<=0&&energy>=15){
+  p.vx=p.face*5.5;
+  p.dash=14;
+  energy-=15;
+  sound(170,.14,"sawtooth");
+ }
+
+ // Schießen
+ if((down("KeyJ")||touch.shoot)&&p.shoot<=0){
+  shots.push({
+   x:p.x+(p.face>0?19:-9),
+   y:p.y+12,
+   v:p.face*5
+  });
+
+  p.shoot=13;
+  sound(620,.055);
+ }
+
+ p.x+=p.vx;
+ p.vy+=.28;
+ p.y+=p.vy;
+ p.ground=false;
+
+ // Boden
+ if(p.y+p.h>=228){
+  p.y=228-p.h;
+  p.vy=0;
+  p.ground=true;
+ }
+
+ // Plattform-Kollision
+ for(const pl of platforms){
+  if(p.vy>=0&&
+     p.x+p.w>pl.x&&
+     p.x<pl.x+pl.w&&
+     p.y+p.h>=pl.y&&
+     p.y+p.h-p.vy<=pl.y){
+
+   p.y=pl.y-p.h;
+   p.vy=0;
+   p.ground=true;
+  }
+ }
+
+ p.x=Math.max(0,Math.min(levels[level][4]-20,p.x));
+
+ p.anim+=Math.abs(p.vx)*.18+.04;
+ p.shoot=Math.max(0,p.shoot-1);
+ p.dash=Math.max(0,p.dash-1);
+ p.inv=Math.max(0,p.inv-1);
+
+ camera=Math.max(0,Math.min(levels[level][4]-W,p.x-150));
+
+ // Eigene Schüsse
+ for(const s of shots){
+  s.x+=s.v;
+
+  for(const e of enemies){
+   if(e.alive&&Math.abs(s.x-e.x)<14&&Math.abs(s.y-e.y)<19){
+    e.alive=false;
+    s.dead=true;
+    score+=100;
+    sound(130,.12,"sawtooth");
+   }
+  }
+
+  // Treffer auf den Boss
+  if(bossActive&&boss&&!s.dead&&
+     Math.abs(s.x-(boss.x+45))<48&&
+     Math.abs(s.y-(boss.y+32))<42){
+
+   boss.hp-=10;
+   s.dead=true;
+   sound(180,.07,"square");
+  }
+ }
+
+ shots=shots.filter(s=>
+  !s.dead&&s.x>camera-30&&s.x<camera+W+30
+ );
+
+ // Normale Gegner
+ for(const e of enemies){
+  if(!e.alive)continue;
+
+  e.x+=e.vx;
+  e.cooldown--;
+
+  if(e.cooldown<=0&&Math.abs(e.x-p.x)<250){
+   enemyShots.push({
+    x:e.x,
+    y:e.y+9,
+    vx:p.x<e.x?-2.1:2.1
+   });
+
+   e.cooldown=100+Math.random()*70;
+   sound(250,.07,"square");
+  }
+
+  if(Math.abs(e.x-p.x)<18&&
+     Math.abs(e.y-p.y)<25&&p.inv===0){
+   energy-=18;
+   p.inv=55;
+   sound(90,.2,"sawtooth");
+  }
+ }
+
+ // Gegnerische Schüsse
+ for(const s of enemyShots){
+  s.x+=s.vx;
+
+  if(Math.abs(s.x-p.x)<13&&
+     Math.abs(s.y-(p.y+13))<15&&p.inv===0){
+   energy-=12;
+   p.inv=55;
+   s.dead=true;
+   sound(110,.12,"sawtooth");
+  }
+ }
+
+ enemyShots=enemyShots.filter(s=>
+  !s.dead&&s.x>camera-30&&s.x<camera+W+30
+ );
+
+ // BOSS-KAMPF
+ if(bossActive&&boss){
+
+  boss.cooldown--;
+
+  // Boss bewegt sich
+  boss.x+=boss.dir*.8;
+
+  if(boss.x>990)boss.dir=-1;
+  if(boss.x<760)boss.dir=1;
+
+  // Boss-Angriff
+  if(boss.cooldown<=0){
+
+   if(boss.attack%2===0){
+    // Energieschuss in Richtung Spieler
+    bossShots.push({
+     x:boss.x+35,
+     y:boss.y+32,
+     vx:boss.x>p.x?-3:3,
+     type:"orb"
+    });
+   }else{
+    // Schockwelle am Boden
+    bossShots.push({
+     x:boss.x,
+     y:220,
+     vx:boss.x>p.x?-3.5:3.5,
+     type:"wave"
+    });
+   }
+
+   boss.attack++;
+   boss.cooldown=75;
+   sound(100,.2,"sawtooth");
+  }
+
+  // Boss-Projektile bewegen
+  for(const s of bossShots){
+   s.x+=s.vx;
+
+   if(s.type==="orb"&&
+      Math.abs(s.x-(p.x+9))<17&&
+      Math.abs(s.y-(p.y+13))<20&&p.inv===0){
+
+    energy-=18;
+    p.inv=55;
+    s.dead=true;
+    sound(90,.15,"sawtooth");
+   }
+
+   if(s.type==="wave"&&
+      Math.abs(s.x-(p.x+9))<18&&
+      p.y+p.h>=210&&p.inv===0){
+
+    energy-=20;
+    p.inv=55;
+    s.dead=true;
+    sound(90,.15,"sawtooth");
+   }
+  }
+
+  bossShots=bossShots.filter(s=>
+   !s.dead&&s.x>camera-40&&s.x<camera+W+40
+  );
+
+  // Boss besiegt
+  if(boss.hp<=0){
+   boss.hp=0;
+   bossActive=false;
+   boss=null;
+   bossShots=[];
+   score+=2000;
+
+   state="win";
+   showEnd(
+    "COLOSSUS BESIEGT!",
+    "Die Lost Colony ist gerettet! Bonus: 2000 Punkte. Gesamt: "+score
+   );
+   return;
+  }
+ }
+
+ // Energie und Leben
+ if(energy<=0){
+  lives--;
+  energy=100;
+
+  if(lives<=0){
+   state="over";
+   showEnd("MISSION GESCHEITERT","Punkte: "+score);
+   return;
+  }else{
+   p.x=Math.max(20,p.x-100);
+   p.inv=90;
+  }
+ }
+
+ // Kristalle sammeln
+ for(const a of crystals){
+  if(!a.got&&Math.abs(a.x-p.x)<17&&Math.abs(a.y-p.y)<27){
+   a.got=true;
+   score+=50;
+   energy=Math.min(100,energy+8);
+   sound(880,.16,"sine");
+  }
+ }
+
+ // Ausgang
+ if(p.x>=exitX&&!bossActive){
+  level++;
+
+  if(level>=levels.length){
+   state="win";
+   showEnd("MISSION ERFÜLLT","Du hast die Lost Colony gerettet! Punkte: "+score);
+   return;
+  }else{
+   resetLevel();
+   document.getElementById("levelname").textContent=levels[level][0];
+   sound(740,.25,"sine");
+  }
+ }
+
+ document.getElementById("energy").textContent=Math.max(0,Math.round(energy));
+ document.getElementById("life").textContent=lives;
+ document.getElementById("score").textContent=score;
+}
+
+function showEnd(title,detail){
+ document.getElementById("overlay").style.display="flex";
+
+ document.getElementById("panel").innerHTML=
+ `<h1>${title}</h1><p>${detail}</p><button onclick="location.reload()">NOCHMAL SPIELEN</button>`;
+}
+
+function loop(){
+ update();
+ draw();
+ requestAnimationFrame(loop);
+}
+
+resetLevel();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
