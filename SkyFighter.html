@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -443,20 +442,21 @@ function createClouds(){
   scene.add(mesh);
 }
 
-// RAKETEN-KONDENSSTREIFEN
+// RAKETEN-KONDENSSTREIFEN – EXTRA SICHTBARER TEST
 function createMissileTrail(position,direction){
   const material=new THREE.MeshBasicMaterial({
-    color:0xf2f6ff,
+    color:0x00eaff,
     transparent:true,
-    opacity:.35,
-    depthWrite:false
+    opacity:.95,
+    depthWrite:false,
+    blending:THREE.AdditiveBlending
   });
 
   const mesh=new THREE.Mesh(smokeGeometry,material);
   mesh.position.copy(position);
 
-  // Größere, längliche Rauchwolke
-  mesh.scale.set(.55,.55,8.5);
+  // Sehr große, leuchtende Rauchwolken
+  mesh.scale.set(1.4,1.4,16);
 
   mesh.quaternion.setFromUnitVectors(
     new THREE.Vector3(0,0,1),
@@ -467,8 +467,8 @@ function createMissileTrail(position,direction){
 
   missileTrails.push({
     mesh,
-    life:1.2,
-    maxLife:1.2
+    life:1.8,
+    maxLife:1.8
   });
 }
 
@@ -479,12 +479,12 @@ function updateMissileTrails(dt){
 
     const progress=1-clamp(p.life/p.maxLife,0,1);
 
-    // Rauch wird langsam transparenter
-    p.mesh.material.opacity=.35*(1-progress);
+    // Leuchtender Streifen wird langsam transparenter
+    p.mesh.material.opacity=.95*(1-progress);
 
     // Rauchwolke wächst beim Verblassen
-    const size=.55+progress*.9;
-    const length=8.5+progress*3;
+    const size=1.4+progress*1.2;
+    const length=16+progress*8;
     p.mesh.scale.set(size,size,length);
 
     if(p.life<=0){
@@ -800,13 +800,13 @@ function updateMissiles(dt){
 
     m.mesh.position.addScaledVector(m.direction,340*dt);
 
-    // Häufigere Rauchwolken für einen dichteren Streifen
+    // Extrem dichter Kondensstreifen
     m.trailTimer-=dt;
     if(m.trailTimer<=0){
       const trailPosition=m.mesh.position.clone()
         .addScaledVector(m.direction,-3);
       createMissileTrail(trailPosition,m.direction);
-      m.trailTimer=.035;
+      m.trailTimer=.02;
     }
 
     m.mesh.lookAt(m.mesh.position.clone().add(m.direction));
