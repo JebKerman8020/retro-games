@@ -497,29 +497,32 @@ function createClouds(){
 }
 
 // =====================================
-// RAKETEN-KONDENSSTREIFEN
+// SICHTBARE RAKETEN-KONDENSSTREIFEN
 // =====================================
-function createMissileTrail(position){
+function createMissileTrail(position,direction){
   const material=new THREE.MeshBasicMaterial({
-    color:0xdce7ed,
+    color:0xffffff,
     transparent:true,
-    opacity:.48,
+    opacity:.85,
     depthWrite:false
   });
 
   const mesh=new THREE.Mesh(smokeGeometry,material);
   mesh.position.copy(position);
 
-  const size=rand(.35,.65);
-  mesh.scale.set(size,size,size);
+  mesh.scale.set(.65,.65,3.5);
+
+  mesh.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0,0,1),
+    direction.clone().negate()
+  );
 
   scene.add(mesh);
 
   missileTrails.push({
     mesh,
-    life:rand(.5,.85),
-    maxLife:.85,
-    initialSize:size
+    life:1.5,
+    maxLife:1.5
   });
 }
 
@@ -530,10 +533,14 @@ function updateMissileTrails(dt){
     p.life-=dt;
 
     const progress=1-clamp(p.life/p.maxLife,0,1);
-    p.mesh.material.opacity=.48*(1-progress);
 
-    const size=p.initialSize*(1+progress*3);
-    p.mesh.scale.setScalar(size);
+    p.mesh.material.opacity=.85*(1-progress);
+
+    p.mesh.scale.set(
+      .65+progress*1.5,
+      .65+progress*1.5,
+      3.5+progress*4
+    );
 
     if(p.life<=0){
       scene.remove(p.mesh);
@@ -906,13 +913,11 @@ function updateMissiles(dt){
 
     m.mesh.position.addScaledVector(m.direction,340*dt);
 
-    // KONDENSSTREIFEN HINTER DER RAKETE
-    if(Math.random()<.9){
-      const trailPosition=m.mesh.position.clone()
-        .addScaledVector(m.direction,2.2);
+    // Rauchstreifen hinter der Rakete
+    const trailPosition=m.mesh.position.clone()
+      .addScaledVector(m.direction,-3);
 
-      createMissileTrail(trailPosition);
-    }
+    createMissileTrail(trailPosition,m.direction);
 
     m.mesh.lookAt(m.mesh.position.clone().add(m.direction));
     m.life-=dt;
@@ -1154,7 +1159,6 @@ function clearObjects(){
   for(const s of enemyShots)scene.remove(s.mesh);
   for(const m of missiles)scene.remove(m.mesh);
 
-  // Raketenrauch entfernen
   for(const p of missileTrails){
     scene.remove(p.mesh);
     p.mesh.material.dispose();
@@ -1326,7 +1330,6 @@ function animate(){
     }
   }
 
-  // Effekte laufen auch nach Game Over noch aus
   updateExplosions(dt);
   updateMissileTrails(dt);
 
