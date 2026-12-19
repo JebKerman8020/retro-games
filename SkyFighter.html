@@ -443,18 +443,18 @@ function createClouds(){
   scene.add(mesh);
 }
 
-// EXTREM SCHWACHE RAKETEN-KONDENSSTREIFEN
+// RAKETEN-KONDENSSTREIFEN
 function createMissileTrail(position,direction){
   const material=new THREE.MeshBasicMaterial({
     color:0xffffff,
     transparent:true,
-    opacity:0.0005,
+    opacity:0.025,
     depthWrite:false
   });
 
   const mesh=new THREE.Mesh(smokeGeometry,material);
   mesh.position.copy(position);
-  mesh.scale.set(.025,.025,.35);
+  mesh.scale.set(.07,.07,.7);
   mesh.quaternion.setFromUnitVectors(
     new THREE.Vector3(0,0,1),
     direction.clone().negate()
@@ -463,8 +463,8 @@ function createMissileTrail(position,direction){
 
   missileTrails.push({
     mesh,
-    life:.12,
-    maxLife:.12
+    life:.35,
+    maxLife:.35
   });
 }
 
@@ -474,10 +474,10 @@ function updateMissileTrails(dt){
     p.life-=dt;
 
     const progress=1-clamp(p.life/p.maxLife,0,1);
-    p.mesh.material.opacity=.0005*(1-progress);
+    p.mesh.material.opacity=.025*(1-progress);
 
-    const size=.025+progress*.015;
-    p.mesh.scale.set(size,size,.35+progress*.15);
+    const size=.07+progress*.05;
+    p.mesh.scale.set(size,size,.7+progress*.6);
 
     if(p.life<=0){
       scene.remove(p.mesh);
@@ -792,13 +792,13 @@ function updateMissiles(dt){
 
     m.mesh.position.addScaledVector(m.direction,340*dt);
 
-    // Extrem dezente Kondensstreifen: seltener erzeugt
+    // Kondensstreifen alle 0,10 Sekunden erzeugen
     m.trailTimer-=dt;
     if(m.trailTimer<=0){
       const trailPosition=m.mesh.position.clone()
         .addScaledVector(m.direction,-3);
       createMissileTrail(trailPosition,m.direction);
-      m.trailTimer=.18;
+      m.trailTimer=.10;
     }
 
     m.mesh.lookAt(m.mesh.position.clone().add(m.direction));
