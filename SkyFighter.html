@@ -88,7 +88,7 @@ R – Gelenkte Rakete<br>
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
 // =====================================
-// VERBESSERTES SOUND-SYSTEM
+// SOUND-SYSTEM
 // =====================================
 let audioCtx=null;
 let masterGain=null;
@@ -118,9 +118,7 @@ function initAudio(){
     compressor.connect(audioCtx.destination);
   }
 
-  if(audioCtx.state==="suspended"){
-    audioCtx.resume();
-  }
+  if(audioCtx.state==="suspended")audioCtx.resume();
 }
 
 function tone(startHz,endHz,duration,wave="sine",volume=.3,delay=0){
@@ -132,14 +130,10 @@ function tone(startHz,endHz,duration,wave="sine",volume=.3,delay=0){
 
   osc.type=wave;
   osc.frequency.setValueAtTime(Math.max(1,startHz),now);
-  osc.frequency.exponentialRampToValueAtTime(
-    Math.max(1,endHz),now+duration
-  );
+  osc.frequency.exponentialRampToValueAtTime(Math.max(1,endHz),now+duration);
 
   gain.gain.setValueAtTime(.001,now);
-  gain.gain.exponentialRampToValueAtTime(
-    Math.max(.001,volume),now+.015
-  );
+  gain.gain.exponentialRampToValueAtTime(Math.max(.001,volume),now+.015);
   gain.gain.exponentialRampToValueAtTime(.001,now+duration);
 
   osc.connect(gain);
@@ -148,22 +142,14 @@ function tone(startHz,endHz,duration,wave="sine",volume=.3,delay=0){
   osc.stop(now+duration+.04);
 }
 
-function noiseBurst(
-  duration=.5,
-  volume=.3,
-  cutoff=1000,
-  filterType="lowpass",
-  delay=0
-){
+function noiseBurst(duration=.5,volume=.3,cutoff=1000,filterType="lowpass",delay=0){
   if(!audioCtx||!soundEnabled||!masterGain)return;
 
   const length=Math.floor(audioCtx.sampleRate*duration);
   const buffer=audioCtx.createBuffer(1,length,audioCtx.sampleRate);
   const data=buffer.getChannelData(0);
 
-  for(let i=0;i<length;i++){
-    data[i]=Math.random()*2-1;
-  }
+  for(let i=0;i<length;i++)data[i]=Math.random()*2-1;
 
   const source=audioCtx.createBufferSource();
   const filter=audioCtx.createBiquadFilter();
@@ -192,51 +178,27 @@ function soundStart(){
   tone(850,1050,.25,"triangle",.12,.38);
 }
 
-// VERBESSERTER RAKETENABSCHUSS
 function soundLaunch(){
   if(!audioCtx||!soundEnabled)return;
 
-  // Kurzer Zündknall
   noiseBurst(.16,.28,3200,"highpass");
-
-  // Tiefer Startimpuls
   tone(115,48,.38,"sawtooth",.25,.015);
   tone(85,35,.55,"sine",.32,.02);
-
-  // Aufsteigendes Raketengeräusch
   tone(170,1100,.75,"sawtooth",.13,.06);
-
-  // Luft- und Düsenrauschen
   noiseBurst(.65,.2,1900,"lowpass",.04);
   noiseBurst(.45,.09,4200,"highpass",.12);
-
-  // Ausklingendes Zischen
   noiseBurst(.65,.07,2600,"bandpass",.35);
 }
 
-// KRÄFTIGER EXPLOSIONSSOUND
 function soundExplosion(){
   if(!audioCtx||!soundEnabled)return;
 
-  // Tiefer Bass-Knall
   tone(105,25,.95,"sine",.65);
-
-  // Explosionskörper
   tone(180,38,.65,"triangle",.32,.015);
-
-  // Tiefes Explosionsrauschen
   noiseBurst(1.25,.48,520,"lowpass");
-
-  // Heller Knall am Anfang
   noiseBurst(.32,.28,4200,"highpass",.015);
-
-  // Knisternde Funken
   noiseBurst(.55,.14,2600,"bandpass",.12);
-
-  // Nachhall
   noiseBurst(.8,.10,1100,"lowpass",.32);
-
-  // Kleine knackende Geräusche
   tone(720,180,.16,"square",.055,.08);
   tone(950,240,.12,"triangle",.045,.2);
   tone(580,100,.2,"square",.04,.38);
@@ -277,9 +239,7 @@ function updateEngineSound(){
   if(!audioCtx||!engineOsc||!soundEnabled)return;
 
   const frequency=65+(speed/220)*65;
-  engineOsc.frequency.setTargetAtTime(
-    frequency,audioCtx.currentTime,.15
-  );
+  engineOsc.frequency.setTargetAtTime(frequency,audioCtx.currentTime,.15);
 }
 
 document.getElementById("soundBtn").addEventListener("click",()=>{
@@ -289,10 +249,7 @@ document.getElementById("soundBtn").addEventListener("click",()=>{
     initAudio();
 
     if(audioCtx&&masterGain){
-      masterGain.gain.setTargetAtTime(
-        .75,audioCtx.currentTime,.05
-      );
-
+      masterGain.gain.setTargetAtTime(.75,audioCtx.currentTime,.05);
       document.getElementById("soundBtn").textContent="🔊 SOUND: AN";
 
       if(running)startEngine();
@@ -300,9 +257,7 @@ document.getElementById("soundBtn").addEventListener("click",()=>{
     }
   }else{
     if(masterGain&&audioCtx){
-      masterGain.gain.setTargetAtTime(
-        0,audioCtx.currentTime,.05
-      );
+      masterGain.gain.setTargetAtTime(0,audioCtx.currentTime,.05);
     }
 
     stopEngine();
@@ -311,7 +266,7 @@ document.getElementById("soundBtn").addEventListener("click",()=>{
 });
 
 // =====================================
-// SZENE
+// SZENE UND GRUNDEINSTELLUNGEN
 // =====================================
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x78bce8);
@@ -343,6 +298,7 @@ const mountains=[];
 const enemies=[];
 const enemyShots=[];
 const missiles=[];
+const missileTrails=[];
 const explosions=[];
 
 const clock=new THREE.Clock();
@@ -362,24 +318,30 @@ const fireGeometry=new THREE.SphereGeometry(1,8,8);
 const smokeGeometry=new THREE.SphereGeometry(1,7,6);
 const sparkGeometry=new THREE.SphereGeometry(.16,5,5);
 
+// =====================================
 // BODEN
+// =====================================
 function createGround(){
   const ground=new THREE.Mesh(
     new THREE.PlaneGeometry(8000,8000),
     new THREE.MeshStandardMaterial({color:0x477d38,roughness:1})
   );
+
   ground.rotation.x=-Math.PI/2;
   ground.position.set(0,BASE_Y,0);
   scene.add(ground);
 }
 
+// =====================================
 // SPIELERFLUGZEUG
+// =====================================
 function createPlayer(){
   player=new THREE.Group();
 
   const bodyMat=new THREE.MeshStandardMaterial({
     color:0xdddddd,metalness:.5,roughness:.35
   });
+
   const wingMat=new THREE.MeshStandardMaterial({
     color:0x1767c2,metalness:.3,roughness:.45
   });
@@ -427,7 +389,9 @@ function createPlayer(){
   scene.add(player);
 }
 
+// =====================================
 // BERGE
+// =====================================
 function createMountains(){
   const count=110;
   const geo=new THREE.ConeGeometry(1,1,7);
@@ -452,10 +416,10 @@ function createMountains(){
     mesh.setMatrixAt(i,dummy.matrix);
     mountains.push({x,z,height,radius});
   }
+
   scene.add(mesh);
 }
 
-// BERGKOLLISION
 function checkMountainCollisions(){
   const r=1.8;
   const px=player.position.x;
@@ -490,21 +454,23 @@ function checkMountainCollisions(){
     if(py>=bottom&&py<=top){
       inside=radial<=m.radius*(top-py)/m.height;
     }
-    if(py<bottom&&radial<=m.radius)inside=true;
 
+    if(py<bottom&&radial<=m.radius)inside=true;
     if(inside||distance<=r)return true;
   }
+
   return false;
 }
 
-// BODENKOLLISION
 function checkGroundCollision(){
   return Math.abs(player.position.x)<=4000&&
     Math.abs(player.position.z)<=4000&&
     player.position.y<=BASE_Y+1.8;
 }
 
+// =====================================
 // WOLKEN
+// =====================================
 function createClouds(){
   const count=180;
   const geo=new THREE.SphereGeometry(1,6,5);
@@ -526,10 +492,60 @@ function createClouds(){
     dummy.updateMatrix();
     mesh.setMatrixAt(i,dummy.matrix);
   }
+
   scene.add(mesh);
 }
 
-// EXPLOSION ERZEUGEN
+// =====================================
+// RAKETEN-KONDENSSTREIFEN
+// =====================================
+function createMissileTrail(position){
+  const material=new THREE.MeshBasicMaterial({
+    color:0xdce7ed,
+    transparent:true,
+    opacity:.48,
+    depthWrite:false
+  });
+
+  const mesh=new THREE.Mesh(smokeGeometry,material);
+  mesh.position.copy(position);
+
+  const size=rand(.35,.65);
+  mesh.scale.set(size,size,size);
+
+  scene.add(mesh);
+
+  missileTrails.push({
+    mesh,
+    life:rand(.5,.85),
+    maxLife:.85,
+    initialSize:size
+  });
+}
+
+function updateMissileTrails(dt){
+  for(let i=missileTrails.length-1;i>=0;i--){
+    const p=missileTrails[i];
+
+    p.life-=dt;
+
+    const progress=1-clamp(p.life/p.maxLife,0,1);
+    p.mesh.material.opacity=.48*(1-progress);
+
+    const size=p.initialSize*(1+progress*3);
+    p.mesh.scale.setScalar(size);
+
+    if(p.life<=0){
+      scene.remove(p.mesh);
+      p.mesh.material.dispose();
+      missileTrails.splice(i,1);
+    }
+  }
+}
+
+// =====================================
+// EXPLOSIONEN
+// =====================================
 function createExplosion(position,size=1){
   soundExplosion();
 
@@ -570,7 +586,9 @@ function createExplosion(position,size=1){
       rand(-1,1),rand(-1,1),rand(-1,1)
     ).normalize().multiplyScalar(rand(18,65)*size);
 
-    particles.push({mesh,velocity,life:rand(.45,1.15),maxLife:1.15});
+    particles.push({
+      mesh,velocity,life:rand(.45,1.15),maxLife:1.15
+    });
   }
 
   const smoke=[];
@@ -603,7 +621,6 @@ function createExplosion(position,size=1){
   });
 }
 
-// EXPLOSIONEN ANIMIEREN
 function updateExplosions(dt){
   for(let i=explosions.length-1;i>=0;i--){
     const ex=explosions[i];
@@ -634,21 +651,26 @@ function updateExplosions(dt){
 
       const progress=1-clamp(s.life/s.maxLife,0,1);
       const scale=s.initialScale*(1+progress*3);
+
       s.mesh.scale.setScalar(scale);
       s.mesh.material.opacity=.55*clamp(s.life/s.maxLife,0,1);
     }
 
     if(ex.age>=ex.duration){
       scene.remove(ex.group);
+
       for(const child of ex.group.children){
         if(child.material)child.material.dispose();
       }
+
       explosions.splice(i,1);
     }
   }
 }
 
+// =====================================
 // GEGNER
+// =====================================
 function makeEnemy(){
   const group=new THREE.Group();
 
@@ -658,6 +680,7 @@ function makeEnemy(){
       color:0x9e2424,metalness:.3,roughness:.5
     })
   );
+
   body.rotation.x=Math.PI/2;
   group.add(body);
 
@@ -674,7 +697,9 @@ function makeEnemy(){
   );
 
   enemies.push({
-    mesh:group,hp:2,fire:rand(1,3),
+    mesh:group,
+    hp:2,
+    fire:rand(1,3),
     velocity:new THREE.Vector3(),
     previousPosition:group.position.clone()
   });
@@ -716,7 +741,9 @@ function updateEnemies(dt){
       scene.add(mesh);
 
       enemyShots.push({
-        mesh,velocity:direction.multiplyScalar(155),life:5
+        mesh,
+        velocity:direction.multiplyScalar(155),
+        life:5
       });
 
       e.fire=rand(1.8,3.2);
@@ -729,7 +756,6 @@ function updateEnemies(dt){
   }
 }
 
-// GEGNER TREFFEN
 function damageEnemy(enemy,points=100){
   const index=enemies.indexOf(enemy);
   if(index===-1)return;
@@ -746,22 +772,25 @@ function damageEnemy(enemy,points=100){
   }
 }
 
-// NÄCHSTEN GEGNER FINDEN
 function findNearestEnemy(){
   let nearest=null;
   let nearestDistance=650;
 
   for(const e of enemies){
     const distance=player.position.distanceTo(e.mesh.position);
+
     if(distance<nearestDistance){
       nearest=e;
       nearestDistance=distance;
     }
   }
+
   return nearest;
 }
 
-// RAKETE STARTEN
+// =====================================
+// GELENKTE RAKETEN
+// =====================================
 function launchGuidedMissile(){
   if(!running||missileTimer>0)return;
 
@@ -783,28 +812,36 @@ function launchGuidedMissile(){
   const body=new THREE.Mesh(
     new THREE.CylinderGeometry(.25,.32,3,8),missileMat
   );
+
   body.rotation.x=Math.PI/2;
   group.add(body);
 
   const nose=new THREE.Mesh(
     new THREE.ConeGeometry(.3,.9,8),
-    new THREE.MeshStandardMaterial({color:0xff5533,metalness:.3})
+    new THREE.MeshStandardMaterial({
+      color:0xff5533,metalness:.3
+    })
   );
+
   nose.rotation.x=-Math.PI/2;
   nose.position.z=-1.9;
   group.add(nose);
 
-  const finMat=new THREE.MeshStandardMaterial({color:0x777f88,metalness:.5});
+  const finMat=new THREE.MeshStandardMaterial({
+    color:0x777f88,metalness:.5
+  });
 
   for(let i=0;i<4;i++){
     const fin=new THREE.Mesh(
       new THREE.BoxGeometry(.9,.12,.65),finMat
     );
+
     fin.position.set(
       Math.cos(i*Math.PI/2)*.38,
       Math.sin(i*Math.PI/2)*.38,
       1
     );
+
     group.add(fin);
   }
 
@@ -816,13 +853,18 @@ function launchGuidedMissile(){
   group.lookAt(group.position.clone().add(direction));
   scene.add(group);
 
-  missiles.push({mesh:group,direction,target,life:8});
+  missiles.push({
+    mesh:group,
+    direction,
+    target,
+    life:8
+  });
 
   missileTimer=1.5;
+
   document.getElementById("missileStatus").textContent="RAKETE UNTERWEGS";
 }
 
-// ABSTAND ZWISCHEN PUNKT UND STRECKE
 function distancePointToSegment(point,a,b){
   const ab=b.clone().sub(a);
   const lengthSq=ab.lengthSq();
@@ -831,10 +873,10 @@ function distancePointToSegment(point,a,b){
 
   const t=clamp(point.clone().sub(a).dot(ab)/lengthSq,0,1);
   const closest=a.clone().addScaledVector(ab,t);
+
   return point.distanceTo(closest);
 }
 
-// RAKETEN
 function updateMissiles(dt){
   for(let i=missiles.length-1;i>=0;i--){
     const m=missiles[i];
@@ -858,10 +900,20 @@ function updateMissiles(dt){
 
       const desired=predictedPosition.sub(m.mesh.position).normalize();
       const steering=1-Math.exp(-9*dt);
+
       m.direction.lerp(desired,steering).normalize();
     }
 
     m.mesh.position.addScaledVector(m.direction,340*dt);
+
+    // KONDENSSTREIFEN HINTER DER RAKETE
+    if(Math.random()<.9){
+      const trailPosition=m.mesh.position.clone()
+        .addScaledVector(m.direction,2.2);
+
+      createMissileTrail(trailPosition);
+    }
+
     m.mesh.lookAt(m.mesh.position.clone().add(m.direction));
     m.life-=dt;
 
@@ -885,12 +937,14 @@ function updateMissiles(dt){
         if(enemies.includes(m.target)){
           createExplosion(impactPosition,1.1);
         }
+
         hit=true;
       }
     }
 
     if(hit||m.life<=0){
       if(!hit)createExplosion(m.mesh.position.clone(),.45);
+
       scene.remove(m.mesh);
       missiles.splice(i,1);
     }
@@ -903,7 +957,9 @@ function updateMissiles(dt){
   }
 }
 
+// =====================================
 // GEGNERGESCHOSSE
+// =====================================
 function updateEnemyShots(dt){
   for(let i=enemyShots.length-1;i>=0;i--){
     const s=enemyShots[i];
@@ -926,7 +982,9 @@ function updateEnemyShots(dt){
   }
 }
 
+// =====================================
 // RADAR
+// =====================================
 function drawRadar(){
   const ctx=radarCtx;
   const w=radarCanvas.width;
@@ -1010,7 +1068,9 @@ function drawRadar(){
   ctx.stroke();
 }
 
+// =====================================
 // FLUGSTEUERUNG
+// =====================================
 function updateFlight(dt){
   const verticalInput=(keys.w?1:0)-(keys.s?1:0);
   const horizontalInput=(keys.d?1:0)-(keys.a?1:0);
@@ -1040,12 +1100,19 @@ function updateFlight(dt){
   cameraOffset.applyQuaternion(player.quaternion);
 
   const desiredCamera=player.position.clone().add(cameraOffset);
-  camera.position.lerp(desiredCamera,1-Math.exp(-4*dt));
 
-  camera.lookAt(player.position.clone().addScaledVector(forward,45));
+  camera.position.lerp(
+    desiredCamera,1-Math.exp(-4*dt)
+  );
+
+  camera.lookAt(
+    player.position.clone().addScaledVector(forward,45)
+  );
 }
 
-// LEBEN
+// =====================================
+// LEBEN UND GAME OVER
+// =====================================
 function loseLife(){
   if(!running)return;
 
@@ -1055,7 +1122,6 @@ function loseLife(){
   if(lives<=0)endGame();
 }
 
-// GAME OVER
 function endGame(){
   if(!running)return;
 
@@ -1073,23 +1139,36 @@ function endGame(){
   document.getElementById("restartBtn").onclick=restartGame;
 }
 
+// =====================================
 // HUD
+// =====================================
 function updateHUD(){
   document.getElementById("speed").textContent=(speed/115).toFixed(1);
 }
 
-// OBJEKTE ENTFERNEN
+// =====================================
+// OBJEKTE AUFRÄUMEN
+// =====================================
 function clearObjects(){
   for(const e of enemies)scene.remove(e.mesh);
   for(const s of enemyShots)scene.remove(s.mesh);
   for(const m of missiles)scene.remove(m.mesh);
 
+  // Raketenrauch entfernen
+  for(const p of missileTrails){
+    scene.remove(p.mesh);
+    p.mesh.material.dispose();
+  }
+
   enemies.length=0;
   enemyShots.length=0;
   missiles.length=0;
+  missileTrails.length=0;
 }
 
+// =====================================
 // NEUSTART
+// =====================================
 function restartGame(){
   initAudio();
   stopEngine();
@@ -1098,10 +1177,12 @@ function restartGame(){
 
   for(const ex of explosions){
     scene.remove(ex.group);
+
     for(const child of ex.group.children){
       if(child.material)child.material.dispose();
     }
   }
+
   explosions.length=0;
 
   score=0;
@@ -1138,11 +1219,13 @@ function restartGame(){
 
 document.getElementById("startBtn").onclick=restartGame;
 
+// =====================================
 // TASTATUR
+// =====================================
 window.addEventListener("keydown",e=>{
   const key=e.key.toLowerCase();
 
-  if(["arrowup","arrowdown","arrowleft","arrowright"].includes(key)){
+  if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(key)){
     e.preventDefault();
   }
 
@@ -1171,7 +1254,9 @@ window.addEventListener("blur",()=>{
   for(const k in keys)keys[k]=false;
 });
 
+// =====================================
 // TOUCH-STEUERUNG
+// =====================================
 function bindTouch(id,key){
   const el=document.getElementById(id);
 
@@ -1204,7 +1289,9 @@ document.getElementById("missileBtn").addEventListener("pointerdown",e=>{
   launchGuidedMissile();
 });
 
+// =====================================
 // SPIELSCHLEIFE
+// =====================================
 function animate(){
   requestAnimationFrame(animate);
 
@@ -1239,12 +1326,17 @@ function animate(){
     }
   }
 
+  // Effekte laufen auch nach Game Over noch aus
   updateExplosions(dt);
+  updateMissileTrails(dt);
+
   drawRadar();
   renderer.render(scene,camera);
 }
 
+// =====================================
 // FENSTERGRÖSSE
+// =====================================
 window.addEventListener("resize",()=>{
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
@@ -1253,7 +1345,9 @@ window.addEventListener("resize",()=>{
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));
 });
 
+// =====================================
 // SPIEL INITIALISIEREN
+// =====================================
 createGround();
 createPlayer();
 createMountains();
