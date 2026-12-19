@@ -294,6 +294,9 @@ const fireGeometry=new THREE.SphereGeometry(1,8,8);
 const smokeGeometry=new THREE.SphereGeometry(1,7,6);
 const sparkGeometry=new THREE.SphereGeometry(.16,5,5);
 
+// Eigene, glattere Geometrie für den 3D-Raketenschweif
+const missileTrailGeometry=new THREE.SphereGeometry(1,12,10);
+
 // BODEN
 function createGround(){
   const ground=new THREE.Mesh(
@@ -442,22 +445,26 @@ function createClouds(){
   scene.add(mesh);
 }
 
-// RAKETEN-KONDENSSTREIFEN – EXTRA SICHTBARER TEST
+// DREIDIMENSIONALER WEISSER RAKETEN-KONDENSSTREIFEN
 function createMissileTrail(position,direction){
-  const material=new THREE.MeshBasicMaterial({
-    color:0x00eaff,
+  const material=new THREE.MeshStandardMaterial({
+    color:0xe5e9ed,
+    emissive:0x343b42,
+    emissiveIntensity:.18,
     transparent:true,
-    opacity:.95,
-    depthWrite:false,
-    blending:THREE.AdditiveBlending
+    opacity:.52,
+    roughness:.85,
+    metalness:0,
+    depthWrite:false
   });
 
-  const mesh=new THREE.Mesh(smokeGeometry,material);
+  const mesh=new THREE.Mesh(missileTrailGeometry,material);
   mesh.position.copy(position);
 
-  // Sehr große, leuchtende Rauchwolken
-  mesh.scale.set(1.4,1.4,16);
+  // Ellipsenform: länglich, aber sichtbar dreidimensional
+  mesh.scale.set(.85,.85,2.7);
 
+  // Der Schweif zeigt entgegen der Flugrichtung
   mesh.quaternion.setFromUnitVectors(
     new THREE.Vector3(0,0,1),
     direction.clone().negate()
@@ -467,8 +474,9 @@ function createMissileTrail(position,direction){
 
   missileTrails.push({
     mesh,
-    life:1.8,
-    maxLife:1.8
+    life:1.35,
+    maxLife:1.35,
+    material
   });
 }
 
@@ -478,18 +486,19 @@ function updateMissileTrails(dt){
     p.life-=dt;
 
     const progress=1-clamp(p.life/p.maxLife,0,1);
+    const fade=clamp(p.life/p.maxLife,0,1);
 
-    // Leuchtender Streifen wird langsam transparenter
-    p.mesh.material.opacity=.95*(1-progress);
+    // Weißer Rauch verblasst langsam
+    p.material.opacity=.52*fade;
 
-    // Rauchwolke wächst beim Verblassen
-    const size=1.4+progress*1.2;
-    const length=16+progress*8;
-    p.mesh.scale.set(size,size,length);
+    // Die Rauchwolken werden beim Verblassen etwas breiter
+    const width=.85+progress*.45;
+    const length=2.7+progress*1.1;
+    p.mesh.scale.set(width,width,length);
 
     if(p.life<=0){
       scene.remove(p.mesh);
-      p.mesh.material.dispose();
+      p.material.dispose();
       missileTrails.splice(i,1);
     }
   }
@@ -800,13 +809,13 @@ function updateMissiles(dt){
 
     m.mesh.position.addScaledVector(m.direction,340*dt);
 
-    // Extrem dichter Kondensstreifen
+    // Dichterer, weißer 3D-Kondensstreifen
     m.trailTimer-=dt;
     if(m.trailTimer<=0){
       const trailPosition=m.mesh.position.clone()
         .addScaledVector(m.direction,-3);
       createMissileTrail(trailPosition,m.direction);
-      m.trailTimer=.02;
+      m.trailTimer=.015;
     }
 
     m.mesh.lookAt(m.mesh.position.clone().add(m.direction));
