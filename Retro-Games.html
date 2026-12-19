@@ -1,0 +1,111 @@
+```html
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retro Games - Menü</title>
+
+    <style>
+
+        body {
+            background-image: url("pixel.png");
+            background-size: cover;
+            background-repeat: no-repeat;
+        }
+
+        #Menue {
+            font-family: 'Trebuchet MS', sans-serif;
+            text-align: center;
+            color: blue;
+            background-color: chartreuse;
+        }
+
+        #ueber {
+            font-family: 'Trebuchet MS', sans-serif;
+            color: black;
+            text-align: center;
+            background-color: chartreuse;
+        }
+
+        #dat {
+            text-align: center;
+            background-color: chartreuse;
+        }
+
+        /* Spiele nebeneinander */
+        #spiele {
+            display: flex;
+            justify-content: flex-end;
+            gap: 20px;
+            padding: 10px;
+        }
+
+        /* Größe der Spielbilder */
+        #spiele img {
+            width: 120px;
+            height: auto;
+        }
+
+    </style>
+</head>
+
+<body>
+
+    <div id="Menue">
+
+        <h1>Retro-Games</h1>
+        <h2>Kostenlose Retro-Spiele spielen!</h2>
+        <h3>Spiele:</h3>
+
+        <div id="spiele">
+
+            <a href="Tetris.html">
+                <img src="tet.jpg" alt="Tetris">
+            </a>
+
+            <a href="Pacman.html">
+                <img src="pacman.png" alt="Pacman">
+            </a>
+
+            <a href ="SpaceInvaders.html">
+                <img src="space.jpg">
+            </a>
+
+
+        </div>
+
+    </div>
+
+    <div id="ueber">
+
+        <h3>Über uns:</h3>
+
+        <h4>
+            Der Entwickler dieser Seite mochte gerne alte Retro Spiele wie Tetris,
+            konnte sie allerdings nie spielen, da es sie nicht mehr gab.
+            So entschloss er sich, eine Seite zu erstellen, auf der man absolut
+            kostenlos alte Retro-Games spielen konnte. Direkt im Browser,
+            kostenlos und ohne Anmeldung. Ausserdem wollte er, dass die Website
+            genau so retro aussah wie die Spiele:).
+            (Hinweis: Dies sind nicht die originalen Spiele von Nintendo usw.,
+            sondern Rekonstruktionen, die mit KI gebaut wurden.)
+        </h4>
+
+    </div>
+
+    <div id="dat">
+
+        <h4>
+            Haftungsausschluss. Die Nutzung unserer Website erfolgt auf eigene
+            Verantwortung. Wir übernehmen keine Haftung für technische Probleme,
+            Fehler, Datenverluste oder Schäden, die durch die Nutzung unserer
+            Website oder Spiele entstehen, soweit gesetzlich zulässig.
+            Alle Spiele werden ohne Garantie bereitgestellt.
+            Für Inhalte externer Websites übernehmen wir keine Verantwortung.
+        </h4>
+
+    </div>
+
+</body>
+</html>

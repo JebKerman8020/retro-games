@@ -1,0 +1,383 @@
+```html
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Retro Pac-Man</title>
+
+<style>
+    body {
+        background: #050505;
+        color: yellow;
+        font-family: 'Courier New', monospace;
+        text-align: center;
+        margin: 0;
+        padding: 20px;
+    }
+
+    h1 {
+        color: yellow;
+        font-size: 42px;
+        text-shadow: 0 0 12px yellow;
+    }
+
+    #score {
+        font-size: 22px;
+        margin: 15px;
+    }
+
+    canvas {
+        background: black;
+        border: 4px solid blue;
+        box-shadow: 0 0 20px blue;
+        max-width: 100%;
+        height: auto;
+    }
+
+    button {
+        background: yellow;
+        color: black;
+        border: none;
+        padding: 12px 25px;
+        margin: 15px;
+        font-size: 18px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+
+    button:hover {
+        background: orange;
+    }
+
+    p {
+        color: white;
+    }
+</style>
+</head>
+
+<body>
+
+<h1>PAC-MAN</h1>
+
+<div id="score">Punkte: 0</div>
+
+<canvas id="game"></canvas>
+
+<br>
+
+<button onclick="restart()">NEUSTART</button>
+
+<p>Steuerung: Pfeiltasten oder WASD</p>
+
+<script>
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const tile = 24;
+
+const originalMap = [
+"###################",
+"#........#........#",
+"#.###....#....###.#",
+"#.................#",
+"#.###.#.###.#.###.#",
+"#.....#.....#.....#",
+"#####.#.###.#.#####",
+"#.................#",
+"#.###.#####.###...#",
+"#...#.......#.....#",
+"###.#.#####.#.###.#",
+"#.................#",
+"#.###.##.##.###...#",
+"#........#........#",
+"###################"
+];
+
+let map;
+let player;
+let ghosts;
+let score;
+let gameOver;
+let won;
+let mouth = 0;
+
+canvas.width = originalMap[0].length * tile;
+canvas.height = originalMap.length * tile;
+
+function restart() {
+
+    map = originalMap.map(row => row.split(""));
+
+    player = {
+        x: 1,
+        y: 1,
+        dx: 0,
+        dy: 0
+    };
+
+    ghosts = [
+        {x: 10, y: 7, color: "cyan"},
+        {x: 9, y: 8, color: "orange"}
+    ];
+
+    // Geister-Startfelder freimachen
+    ghosts.forEach(g => {
+        map[g.y][g.x] = " ";
+    });
+
+    score = 0;
+    gameOver = false;
+    won = false;
+
+    updateScore();
+    draw();
+}
+
+function updateScore() {
+    document.getElementById("score").innerText =
+        "Punkte: " + score;
+}
+
+function wall(x, y) {
+    return !map[y] || map[y][x] === "#";
+}
+
+function draw() {
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Labyrinth zeichnen
+    for (let y = 0; y < map.length; y++) {
+        for (let x = 0; x < map[y].length; x++) {
+
+            let px = x * tile;
+            let py = y * tile;
+
+            if (map[y][x] === "#") {
+
+                ctx.fillStyle = "#1010cc";
+                ctx.fillRect(px, py, tile, tile);
+
+                ctx.strokeStyle = "#4444ff";
+                ctx.strokeRect(px + 2, py + 2, tile - 4, tile - 4);
+
+            } else if (map[y][x] === ".") {
+
+                ctx.fillStyle = "#ffdb99";
+                ctx.beginPath();
+                ctx.arc(
+                    px + tile / 2,
+                    py + tile / 2,
+                    3,
+                    0,
+                    Math.PI * 2
+                );
+                ctx.fill();
+            }
+        }
+    }
+
+    // Pac-Man zeichnen
+    ctx.fillStyle = "yellow";
+    ctx.beginPath();
+
+    let angle = 0.25 + Math.abs(Math.sin(mouth)) * 0.25;
+    let direction = Math.atan2(player.dy, player.dx);
+
+    if (player.dx === 0 && player.dy === 0) {
+        direction = 0;
+    }
+
+    ctx.arc(
+        player.x * tile + tile / 2,
+        player.y * tile + tile / 2,
+        tile / 2 - 2,
+        direction + angle,
+        direction + Math.PI * 2 - angle
+    );
+
+    ctx.lineTo(
+        player.x * tile + tile / 2,
+        player.y * tile + tile / 2
+    );
+
+    ctx.fill();
+
+    // Geister zeichnen
+    ghosts.forEach(g => {
+
+        let x = g.x * tile;
+        let y = g.y * tile;
+
+        ctx.fillStyle = g.color;
+        ctx.beginPath();
+        ctx.arc(x + 12, y + 12, 10, Math.PI, 0);
+        ctx.lineTo(x + 22, y + 22);
+        ctx.lineTo(x + 17, y + 18);
+        ctx.lineTo(x + 12, y + 22);
+        ctx.lineTo(x + 7, y + 18);
+        ctx.lineTo(x + 2, y + 22);
+        ctx.lineTo(x + 2, y + 12);
+        ctx.fill();
+
+        // Augen
+        ctx.fillStyle = "white";
+        ctx.beginPath();
+        ctx.arc(x + 8, y + 10, 4, 0, Math.PI * 2);
+        ctx.arc(x + 16, y + 10, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "blue";
+        ctx.beginPath();
+        ctx.arc(x + 9, y + 10, 2, 0, Math.PI * 2);
+        ctx.arc(x + 17, y + 10, 2, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    if (gameOver || won) {
+
+        ctx.fillStyle = "rgba(0,0,0,0.8)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = won ? "yellow" : "red";
+        ctx.font = "bold 30px Courier New";
+        ctx.textAlign = "center";
+
+        ctx.fillText(
+            won ? "GEWONNEN!" : "GAME OVER",
+            canvas.width / 2,
+            canvas.height / 2
+        );
+
+        ctx.font = "15px Courier New";
+        ctx.fillStyle = "white";
+        ctx.fillText(
+            "Drücke NEUSTART",
+            canvas.width / 2,
+            canvas.height / 2 + 35
+        );
+    }
+}
+
+function movePlayer() {
+
+    let nx = player.x + player.dx;
+    let ny = player.y + player.dy;
+
+    if (!wall(nx, ny)) {
+
+        player.x = nx;
+        player.y = ny;
+
+        if (map[ny][nx] === ".") {
+            map[ny][nx] = " ";
+            score += 10;
+            updateScore();
+        }
+    }
+
+    if (map.every(row => row.every(c => c !== "."))) {
+        won = true;
+    }
+
+    // Geister berühren
+    ghosts.forEach(g => {
+        if (g.x === player.x && g.y === player.y) {
+            gameOver = true;
+        }
+    });
+}
+
+function moveGhosts() {
+
+    ghosts.forEach(g => {
+
+        let options = [
+            {x: 0, y: -1},
+            {x: 0, y: 1},
+            {x: -1, y: 0},
+            {x: 1, y: 0}
+        ];
+
+        options = options.filter(d =>
+            !wall(g.x + d.x, g.y + d.y)
+        );
+
+        if (options.length === 0) return;
+
+        // Meistens in Richtung Pac-Man laufen
+        options.sort((a, b) => {
+
+            let da =
+                Math.abs(g.x + a.x - player.x) +
+                Math.abs(g.y + a.y - player.y);
+
+            let db =
+                Math.abs(g.x + b.x - player.x) +
+                Math.abs(g.y + b.y - player.y);
+
+            return da - db;
+        });
+
+        let choice = Math.random() < 0.75
+            ? options[0]
+            : options[Math.floor(Math.random() * options.length)];
+
+        g.x += choice.x;
+        g.y += choice.y;
+
+        if (g.x === player.x && g.y === player.y) {
+            gameOver = true;
+        }
+    });
+}
+
+document.addEventListener("keydown", function(e) {
+
+    if (gameOver || won) return;
+
+    let keys = {
+        ArrowUp: [0, -1],
+        ArrowDown: [0, 1],
+        ArrowLeft: [-1, 0],
+        ArrowRight: [1, 0],
+        w: [0, -1],
+        s: [0, 1],
+        a: [-1, 0],
+        d: [1, 0]
+    };
+
+    if (keys[e.key]) {
+        e.preventDefault();
+        player.dx = keys[e.key][0];
+        player.dy = keys[e.key][1];
+    }
+});
+
+setInterval(() => {
+
+    if (gameOver || won) {
+        draw();
+        return;
+    }
+
+    movePlayer();
+    mouth += 0.5;
+
+    if (Math.floor(Date.now() / 250) % 2 === 0) {
+        moveGhosts();
+    }
+
+    draw();
+
+}, 250);
+
+restart();
+
+</script>
+
+</body>
+</html>
+```

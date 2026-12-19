@@ -1,0 +1,478 @@
+```html
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Space Invaders - Retro Games</title>
+
+<style>
+    body {
+        background: black;
+        color: lime;
+        font-family: 'Courier New', monospace;
+        text-align: center;
+        margin: 0;
+        padding: 15px;
+    }
+
+    h1 {
+        color: lime;
+        font-size: 40px;
+        text-shadow: 0 0 12px lime;
+    }
+
+    #info {
+        font-size: 20px;
+        margin: 15px;
+    }
+
+    canvas {
+        background: #050510;
+        border: 4px solid lime;
+        box-shadow: 0 0 20px lime;
+        max-width: 100%;
+        height: auto;
+    }
+
+    button {
+        background: lime;
+        color: black;
+        border: none;
+        padding: 12px 25px;
+        margin: 15px;
+        font-size: 18px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+
+    button:hover {
+        background: yellow;
+    }
+
+    p {
+        color: white;
+    }
+</style>
+</head>
+
+<body>
+
+<h1>SPACE INVADERS</h1>
+
+<div id="info">
+    Punkte: <span id="score">0</span>
+    |
+    Leben: <span id="lives">3</span>
+    |
+    Welle: <span id="wave">1</span>
+</div>
+
+<canvas id="game" width="600" height="500"></canvas>
+
+<br>
+
+<button onclick="restart()">NEUSTART</button>
+
+<p>Steuerung: ← → oder A / D</p>
+<p>Schießen: LEERTASTE</p>
+
+<script>
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const W = canvas.width;
+const H = canvas.height;
+
+let player;
+let aliens;
+let bullets;
+let enemyBullets;
+let score;
+let lives;
+let wave;
+let gameOver;
+let keys = {};
+let alienDirection;
+let alienSpeed;
+let lastShot;
+let lastEnemyShot;
+let lastMove;
+let stars = [];
+
+function restart() {
+
+    player = {
+        x: W / 2 - 20,
+        y: H - 55,
+        width: 40,
+        height: 25,
+        speed: 5
+    };
+
+    bullets = [];
+    enemyBullets = [];
+
+    score = 0;
+    lives = 3;
+    wave = 1;
+    gameOver = false;
+
+    alienDirection = 1;
+    alienSpeed = 1;
+    lastShot = 0;
+    lastEnemyShot = 0;
+    lastMove = 0;
+
+    stars = [];
+
+    for (let i = 0; i < 60; i++) {
+        stars.push({
+            x: Math.random() * W,
+            y: Math.random() * H
+        });
+    }
+
+    createAliens();
+    updateInfo();
+    draw();
+}
+
+function createAliens() {
+
+    aliens = [];
+
+    const colors = ["lime", "cyan", "magenta"];
+
+    for (let row = 0; row < 4; row++) {
+
+        for (let col = 0; col < 9; col++) {
+
+            aliens.push({
+                x: 55 + col * 55,
+                y: 55 + row * 42,
+                width: 28,
+                height: 24,
+                color: colors[row % 3]
+            });
+
+        }
+    }
+}
+
+function updateInfo() {
+
+    document.getElementById("score").innerText = score;
+    document.getElementById("lives").innerText = lives;
+    document.getElementById("wave").innerText = wave;
+
+}
+
+function drawPlayer() {
+
+    ctx.fillStyle = "lime";
+
+    // Raumschiff
+    ctx.fillRect(player.x + 15, player.y, 10, 10);
+    ctx.fillRect(player.x + 8, player.y + 10, 24, 8);
+    ctx.fillRect(player.x, player.y + 18, 40, 7);
+
+}
+
+function drawAlien(a) {
+
+    ctx.fillStyle = a.color;
+
+    ctx.fillRect(a.x + 5, a.y, 18, 5);
+    ctx.fillRect(a.x, a.y + 5, 28, 12);
+    ctx.fillRect(a.x + 5, a.y + 17, 5, 7);
+    ctx.fillRect(a.x + 18, a.y + 17, 5, 7);
+
+    // Augen
+    ctx.fillStyle = "black";
+    ctx.fillRect(a.x + 7, a.y + 8, 4, 4);
+    ctx.fillRect(a.x + 17, a.y + 8, 4, 4);
+
+}
+
+function draw() {
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Sterne
+    ctx.fillStyle = "white";
+
+    stars.forEach(s => {
+        ctx.fillRect(s.x, s.y, 2, 2);
+    });
+
+    // Aliens
+    aliens.forEach(drawAlien);
+
+    // Spieler
+    if (!gameOver) {
+        drawPlayer();
+    }
+
+    // Eigene Geschosse
+    ctx.fillStyle = "yellow";
+
+    bullets.forEach(b => {
+        ctx.fillRect(b.x, b.y, 5, 12);
+    });
+
+    // Geschosse der Aliens
+    ctx.fillStyle = "red";
+
+    enemyBullets.forEach(b => {
+        ctx.fillRect(b.x, b.y, 5, 12);
+    });
+
+    if (gameOver) {
+
+        ctx.fillStyle = "rgba(0,0,0,0.8)";
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.fillStyle = "red";
+        ctx.font = "bold 42px Courier New";
+        ctx.textAlign = "center";
+        ctx.fillText("GAME OVER", W / 2, H / 2);
+
+        ctx.fillStyle = "white";
+        ctx.font = "18px Courier New";
+        ctx.fillText("Drücke NEUSTART", W / 2, H / 2 + 40);
+    }
+
+}
+
+function shoot() {
+
+    const now = Date.now();
+
+    if (now - lastShot < 350) return;
+
+    bullets.push({
+        x: player.x + 18,
+        y: player.y,
+        speed: 7
+    });
+
+    lastShot = now;
+
+}
+
+function moveAliens() {
+
+    const now = Date.now();
+
+    if (now - lastMove < 450 / alienSpeed) return;
+
+    lastMove = now;
+
+    let hitEdge = false;
+
+    aliens.forEach(a => {
+
+        if (
+            a.x + a.width + alienDirection * 10 > W ||
+            a.x + alienDirection * 10 < 0
+        ) {
+            hitEdge = true;
+        }
+
+    });
+
+    if (hitEdge) {
+        alienDirection *= -1;
+
+        aliens.forEach(a => {
+            a.y += 18;
+        });
+
+    } else {
+
+        aliens.forEach(a => {
+            a.x += alienDirection * 10;
+        });
+
+    }
+
+    // Aliens erreichen den Spieler
+    if (aliens.some(a => a.y + a.height >= player.y)) {
+        gameOver = true;
+    }
+
+}
+
+function enemyShoot() {
+
+    const now = Date.now();
+
+    if (now - lastEnemyShot < 1200) return;
+    if (aliens.length === 0) return;
+
+    const alien = aliens[
+        Math.floor(Math.random() * aliens.length)
+    ];
+
+    enemyBullets.push({
+        x: alien.x + 12,
+        y: alien.y + 20,
+        speed: 3 + wave * 0.3
+    });
+
+    lastEnemyShot = now;
+
+}
+
+function collision(a, b) {
+
+    return (
+        a.x < b.x + b.width &&
+        a.x + (a.width || 5) > b.x &&
+        a.y < b.y + b.height &&
+        a.y + (a.height || 12) > b.y
+    );
+
+}
+
+function update() {
+
+    if (gameOver) return;
+
+    // Spieler bewegen
+    if (keys["ArrowLeft"] || keys["a"]) {
+        player.x -= player.speed;
+    }
+
+    if (keys["ArrowRight"] || keys["d"]) {
+        player.x += player.speed;
+    }
+
+    player.x = Math.max(
+        0,
+        Math.min(W - player.width, player.x)
+    );
+
+    // Eigene Geschosse bewegen
+    bullets.forEach(b => {
+        b.y -= b.speed;
+    });
+
+    bullets = bullets.filter(b => b.y > 0);
+
+    // Gegnerische Geschosse bewegen
+    enemyBullets.forEach(b => {
+        b.y += b.speed;
+    });
+
+    enemyBullets = enemyBullets.filter(b => b.y < H);
+
+    // Treffer der eigenen Geschosse
+    bullets = bullets.filter(b => {
+
+        const index = aliens.findIndex(a => collision(
+            b,
+            {
+                x: a.x,
+                y: a.y,
+                width: a.width,
+                height: a.height
+            }
+        ));
+
+        if (index !== -1) {
+
+            aliens.splice(index, 1);
+            score += 10;
+            updateInfo();
+
+            return false;
+        }
+
+        return true;
+
+    });
+
+    // Treffer durch gegnerische Geschosse
+    enemyBullets = enemyBullets.filter(b => {
+
+        if (collision(
+            b,
+            {
+                x: player.x,
+                y: player.y,
+                width: player.width,
+                height: player.height
+            }
+        )) {
+
+            lives--;
+            updateInfo();
+
+            if (lives <= 0) {
+                gameOver = true;
+            }
+
+            return false;
+        }
+
+        return true;
+
+    });
+
+    moveAliens();
+    enemyShoot();
+
+    // Nächste Welle
+    if (aliens.length === 0) {
+
+        wave++;
+        alienSpeed += 0.4;
+
+        createAliens();
+        updateInfo();
+
+    }
+
+}
+
+document.addEventListener("keydown", e => {
+
+    if (
+        ["ArrowLeft", "ArrowRight", " "].includes(e.key)
+    ) {
+        e.preventDefault();
+    }
+
+    keys[e.key] = true;
+
+    if (e.key === " ") {
+        shoot();
+    }
+
+});
+
+document.addEventListener("keyup", e => {
+    keys[e.key] = false;
+});
+
+// Spielschleife
+function loop() {
+
+    update();
+    draw();
+
+    requestAnimationFrame(loop);
+
+}
+
+restart();
+loop();
+
+</script>
+
+</body>
+</html>
+```
