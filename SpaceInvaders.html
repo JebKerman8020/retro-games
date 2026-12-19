@@ -40,10 +40,12 @@
         color: black;
         border: none;
         padding: 12px 25px;
-        margin: 15px;
+        margin: 10px;
         font-size: 18px;
         font-weight: bold;
         cursor: pointer;
+        touch-action: none;
+        user-select: none;
     }
 
     button:hover {
@@ -52,6 +54,31 @@
 
     p {
         color: white;
+    }
+
+    #touchControls {
+        display: none;
+        justify-content: center;
+        align-items: center;
+        gap: 12px;
+        margin: 15px auto;
+        flex-wrap: wrap;
+    }
+
+    #touchControls.active {
+        display: flex;
+    }
+
+    #touchControls button {
+        min-width: 75px;
+        min-height: 60px;
+        font-size: 24px;
+        margin: 4px;
+    }
+
+    #touchControls #fireButton {
+        min-width: 120px;
+        font-size: 17px;
     }
 </style>
 </head>
@@ -73,6 +100,45 @@
 <br>
 
 <button onclick="restart()">NEUSTART</button>
+
+<br>
+
+<button id="touchToggle" onclick="toggleTouch()">
+    TOUCH-MODUS
+</button>
+
+<div id="touchControls">
+
+    <button
+        id="leftButton"
+        aria-label="Nach links bewegen"
+        onpointerdown="startMove('left', event)"
+        onpointerup="stopMove(event)"
+        onpointercancel="stopMove(event)"
+        onpointerleave="stopMove(event)">
+        ⬅️
+    </button>
+
+    <button
+        id="fireButton"
+        onpointerdown="startFire(event)"
+        onpointerup="stopFire(event)"
+        onpointercancel="stopFire(event)"
+        onpointerleave="stopFire(event)">
+        SCHIESSEN
+    </button>
+
+    <button
+        id="rightButton"
+        aria-label="Nach rechts bewegen"
+        onpointerdown="startMove('right', event)"
+        onpointerup="stopMove(event)"
+        onpointercancel="stopMove(event)"
+        onpointerleave="stopMove(event)">
+        ➡️
+    </button>
+
+</div>
 
 <p>Steuerung: ← → oder A / D</p>
 <p>Schießen: LEERTASTE</p>
@@ -101,6 +167,65 @@ let lastEnemyShot;
 let lastMove;
 let stars = [];
 
+// TOUCH-MODUS
+
+let touchMode = false;
+let touchDirection = null;
+let touchFire = false;
+
+function toggleTouch() {
+
+    touchMode = !touchMode;
+
+    const controls = document.getElementById("touchControls");
+    const button = document.getElementById("touchToggle");
+
+    if (touchMode) {
+        controls.classList.add("active");
+        button.innerText = "TOUCH-MODUS AUSSCHALTEN";
+    } else {
+        controls.classList.remove("active");
+        button.innerText = "TOUCH-MODUS";
+        touchDirection = null;
+        touchFire = false;
+    }
+}
+
+function startMove(direction, event) {
+    event.preventDefault();
+
+    if (gameOver) return;
+
+    touchDirection = direction;
+
+    if (event.currentTarget.setPointerCapture) {
+        event.currentTarget.setPointerCapture(event.pointerId);
+    }
+}
+
+function stopMove(event) {
+    event.preventDefault();
+    touchDirection = null;
+}
+
+function startFire(event) {
+    event.preventDefault();
+
+    if (gameOver) return;
+
+    touchFire = true;
+    shoot();
+
+    if (event.currentTarget.setPointerCapture) {
+        event.currentTarget.setPointerCapture(event.pointerId);
+    }
+}
+
+function stopFire(event) {
+    event.preventDefault();
+    touchFire = false;
+}
+
 function restart() {
 
     player = {
@@ -118,6 +243,10 @@ function restart() {
     lives = 3;
     wave = 1;
     gameOver = false;
+
+    keys = {};
+    touchDirection = null;
+    touchFire = false;
 
     alienDirection = 1;
     alienSpeed = 1;
@@ -146,7 +275,6 @@ function createAliens() {
     const colors = ["lime", "cyan", "magenta"];
 
     for (let row = 0; row < 4; row++) {
-
         for (let col = 0; col < 9; col++) {
 
             aliens.push({
@@ -156,7 +284,6 @@ function createAliens() {
                 height: 24,
                 color: colors[row % 3]
             });
-
         }
     }
 }
@@ -166,18 +293,15 @@ function updateInfo() {
     document.getElementById("score").innerText = score;
     document.getElementById("lives").innerText = lives;
     document.getElementById("wave").innerText = wave;
-
 }
 
 function drawPlayer() {
 
     ctx.fillStyle = "lime";
 
-    // Raumschiff
     ctx.fillRect(player.x + 15, player.y, 10, 10);
     ctx.fillRect(player.x + 8, player.y + 10, 24, 8);
     ctx.fillRect(player.x, player.y + 18, 40, 7);
-
 }
 
 function drawAlien(a) {
@@ -189,40 +313,33 @@ function drawAlien(a) {
     ctx.fillRect(a.x + 5, a.y + 17, 5, 7);
     ctx.fillRect(a.x + 18, a.y + 17, 5, 7);
 
-    // Augen
     ctx.fillStyle = "black";
     ctx.fillRect(a.x + 7, a.y + 8, 4, 4);
     ctx.fillRect(a.x + 17, a.y + 8, 4, 4);
-
 }
 
 function draw() {
 
     ctx.clearRect(0, 0, W, H);
 
-    // Sterne
     ctx.fillStyle = "white";
 
     stars.forEach(s => {
         ctx.fillRect(s.x, s.y, 2, 2);
     });
 
-    // Aliens
     aliens.forEach(drawAlien);
 
-    // Spieler
     if (!gameOver) {
         drawPlayer();
     }
 
-    // Eigene Geschosse
     ctx.fillStyle = "yellow";
 
     bullets.forEach(b => {
         ctx.fillRect(b.x, b.y, 5, 12);
     });
 
-    // Geschosse der Aliens
     ctx.fillStyle = "red";
 
     enemyBullets.forEach(b => {
@@ -243,7 +360,6 @@ function draw() {
         ctx.font = "18px Courier New";
         ctx.fillText("Drücke NEUSTART", W / 2, H / 2 + 40);
     }
-
 }
 
 function shoot() {
@@ -251,6 +367,7 @@ function shoot() {
     const now = Date.now();
 
     if (now - lastShot < 350) return;
+    if (gameOver) return;
 
     bullets.push({
         x: player.x + 18,
@@ -259,7 +376,6 @@ function shoot() {
     });
 
     lastShot = now;
-
 }
 
 function moveAliens() {
@@ -280,10 +396,10 @@ function moveAliens() {
         ) {
             hitEdge = true;
         }
-
     });
 
     if (hitEdge) {
+
         alienDirection *= -1;
 
         aliens.forEach(a => {
@@ -295,14 +411,11 @@ function moveAliens() {
         aliens.forEach(a => {
             a.x += alienDirection * 10;
         });
-
     }
 
-    // Aliens erreichen den Spieler
     if (aliens.some(a => a.y + a.height >= player.y)) {
         gameOver = true;
     }
-
 }
 
 function enemyShoot() {
@@ -323,7 +436,6 @@ function enemyShoot() {
     });
 
     lastEnemyShot = now;
-
 }
 
 function collision(a, b) {
@@ -334,7 +446,6 @@ function collision(a, b) {
         a.y < b.y + b.height &&
         a.y + (a.height || 12) > b.y
     );
-
 }
 
 function update() {
@@ -342,11 +453,20 @@ function update() {
     if (gameOver) return;
 
     // Spieler bewegen
-    if (keys["ArrowLeft"] || keys["a"]) {
+
+    if (
+        keys["ArrowLeft"] ||
+        keys["a"] ||
+        touchDirection === "left"
+    ) {
         player.x -= player.speed;
     }
 
-    if (keys["ArrowRight"] || keys["d"]) {
+    if (
+        keys["ArrowRight"] ||
+        keys["d"] ||
+        touchDirection === "right"
+    ) {
         player.x += player.speed;
     }
 
@@ -355,7 +475,14 @@ function update() {
         Math.min(W - player.width, player.x)
     );
 
+    // Touch-Schießen
+
+    if (touchFire) {
+        shoot();
+    }
+
     // Eigene Geschosse bewegen
+
     bullets.forEach(b => {
         b.y -= b.speed;
     });
@@ -363,6 +490,7 @@ function update() {
     bullets = bullets.filter(b => b.y > 0);
 
     // Gegnerische Geschosse bewegen
+
     enemyBullets.forEach(b => {
         b.y += b.speed;
     });
@@ -370,6 +498,7 @@ function update() {
     enemyBullets = enemyBullets.filter(b => b.y < H);
 
     // Treffer der eigenen Geschosse
+
     bullets = bullets.filter(b => {
 
         const index = aliens.findIndex(a => collision(
@@ -392,10 +521,10 @@ function update() {
         }
 
         return true;
-
     });
 
     // Treffer durch gegnerische Geschosse
+
     enemyBullets = enemyBullets.filter(b => {
 
         if (collision(
@@ -419,13 +548,13 @@ function update() {
         }
 
         return true;
-
     });
 
     moveAliens();
     enemyShoot();
 
     // Nächste Welle
+
     if (aliens.length === 0) {
 
         wave++;
@@ -433,9 +562,7 @@ function update() {
 
         createAliens();
         updateInfo();
-
     }
-
 }
 
 document.addEventListener("keydown", e => {
@@ -451,21 +578,26 @@ document.addEventListener("keydown", e => {
     if (e.key === " ") {
         shoot();
     }
-
 });
 
 document.addEventListener("keyup", e => {
     keys[e.key] = false;
 });
 
+window.addEventListener("blur", () => {
+    keys = {};
+    touchDirection = null;
+    touchFire = false;
+});
+
 // Spielschleife
+
 function loop() {
 
     update();
     draw();
 
     requestAnimationFrame(loop);
-
 }
 
 restart();
