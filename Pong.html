@@ -4,514 +4,352 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Retro Pac-Man</title>
-
+<title>PONG</title>
 <style>
-body {
-    background: #050505;
-    color: yellow;
-    font-family: 'Courier New', monospace;
-    text-align: center;
-    margin: 0;
-    padding: 20px;
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080b12;color:#00ffcc;
+ font-family:monospace;text-align:center;
+ display:flex;flex-direction:column;align-items:center;
+ justify-content:center;min-height:100vh;
 }
-
-h1 {
-    color: yellow;
-    font-size: 42px;
-    text-shadow: 0 0 12px yellow;
+h1{font-size:48px;letter-spacing:12px;margin:10px;text-shadow:0 0 15px #00ffcc}
+#game{
+ width:min(94vw,800px);height:auto;
+ border:3px solid #00ffcc;
+ box-shadow:0 0 25px #00ffcc44;
+ background:#000;touch-action:none;
 }
-
-#score {
-    font-size: 22px;
-    margin: 15px;
+.score{font-size:30px;margin:10px;color:white}
+.info{color:#9aa;margin:10px;font-size:13px}
+button{
+ background:#00ffcc;color:#001510;border:0;
+ padding:12px 25px;font:bold 16px monospace;
+ cursor:pointer;margin:8px;
 }
-
-canvas {
-    background: black;
-    border: 4px solid blue;
-    box-shadow: 0 0 20px blue;
-    max-width: 100%;
-    height: auto;
-}
-
-button {
-    background: yellow;
-    color: black;
-    border: none;
-    padding: 12px 25px;
-    margin: 15px;
-    font-size: 18px;
-    font-weight: bold;
-    cursor: pointer;
-}
-
-button:hover {
-    background: orange;
-}
-
-#soundButton {
-    background: #2222aa;
-    color: white;
-    border: 2px solid #5555ff;
-    box-shadow: 0 0 10px blue;
-}
-
-p {
-    color: white;
-}
+button:hover{box-shadow:0 0 15px #00ffcc}
+.controls{display:flex;gap:20px;margin-top:10px}
+.controls button{width:110px;font-size:22px;touch-action:none}
 </style>
 </head>
-
 <body>
 
-<h1>PAC-MAN</h1>
+<h1>PONG</h1>
 
-<div id="score">Punkte: 0</div>
+<div class="score">
+ DU: <span id="s1">0</span> : COMPUTER <span id="s2">0</span>
+</div>
 
-<canvas id="game"></canvas>
+<canvas id="game" width="800" height="450"></canvas>
 
-<br>
+<div>
+ <button onclick="startGame()">START / NEUSTART</button>
+ <button id="soundButton" onclick="toggleSound()">SOUND: AUS</button>
+</div>
 
-<button onclick="restart()">NEUSTART</button>
-<button id="soundButton" onclick="toggleSound()">🔇 SOUND: AUS</button>
+<div class="info">
+ STEUERUNG: W / S oder ↑ / ↓
+ <br>Auf dem Handy: die Tasten unten benutzen.
+ <br>Erreiche 10 Punkte!
+</div>
 
-<p>Steuerung: Pfeiltasten oder WASD</p>
+<div class="controls">
+ <button id="up">▲</button>
+ <button id="down">▼</button>
+</div>
 
 <script>
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
 
-const tile = 24;
+let player={x:25,y:180,w:13,h:90,score:0};
+let computer={x:762,y:180,w:13,h:90,score:0};
+let ball={x:400,y:225,vx:0,vy:0,size:12};
 
-const originalMap = [
-"###################",
-"#........#........#",
-"#.###....#....###.#",
-"#.................#",
-"#.###.#.###.#.###.#",
-"#.....#.....#.....#",
-"#####.#.###.#.#####",
-"#.................#",
-"#.###.#####.###...#",
-"#...#.......#.....#",
-"###.#.#####.#.###.#",
-"#.................#",
-"#.###.##.##.###...#",
-"#........#........#",
-"###################"
+let running=false;
+let winner="";
+let keys={};
+
+// SOUND
+let audioCtx=null;
+let soundOn=false;
+let musicTimer=null;
+let musicIndex=0;
+
+const melody=[
+  262,330,392,330,
+  294,349,440,349,
+  262,330,392,523,
+  440,392,330,294
 ];
 
-let map;
-let player;
-let ghosts;
-let score;
-let gameOver;
-let won;
-let mouth = 0;
-
-canvas.width = originalMap[0].length * tile;
-canvas.height = originalMap.length * tile;
-
-/* =========================
-   SOUND SYSTEM
-========================= */
-
-let audioCtx = null;
-let soundOn = false;
-let musicTimer = null;
-let musicIndex = 0;
-
-const musicNotes = [
-    262, 330, 392, 523,
-    392, 330, 294, 330,
-    392, 523, 587, 523,
-    392, 330, 262, 294,
-    330, 392, 440, 392,
-    330, 294, 262, 0
-];
-
-function initAudio() {
-    if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    }
-
-    if (audioCtx.state === "suspended") {
-        audioCtx.resume();
-    }
+function initAudio(){
+ if(!audioCtx){
+  audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+ }
+ if(audioCtx.state==="suspended"){
+  audioCtx.resume();
+ }
 }
 
-function tone(freq, duration = 0.1, type = "square", volume = 0.035) {
-    if (!soundOn || !audioCtx || freq <= 0) return;
+function playTone(freq,duration=0.12,type="square",volume=0.045){
+ if(!soundOn||!audioCtx)return;
 
-    const oscillator = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
+ const osc=audioCtx.createOscillator();
+ const gain=audioCtx.createGain();
 
-    oscillator.type = type;
-    oscillator.frequency.setValueAtTime(freq, audioCtx.currentTime);
+ osc.type=type;
+ osc.frequency.setValueAtTime(freq,audioCtx.currentTime);
 
-    gain.gain.setValueAtTime(volume, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(
-        0.001,
-        audioCtx.currentTime + duration
-    );
+ gain.gain.setValueAtTime(volume,audioCtx.currentTime);
+ gain.gain.exponentialRampToValueAtTime(
+  0.001,audioCtx.currentTime+duration
+ );
 
-    oscillator.connect(gain);
-    gain.connect(audioCtx.destination);
+ osc.connect(gain);
+ gain.connect(audioCtx.destination);
 
-    oscillator.start();
-    oscillator.stop(audioCtx.currentTime + duration);
+ osc.start();
+ osc.stop(audioCtx.currentTime+duration);
 }
 
-function startMusic() {
-    if (!soundOn || musicTimer) return;
+function startMusic(){
+ stopMusic();
+ if(!soundOn)return;
 
-    musicIndex = 0;
-
-    musicTimer = setInterval(() => {
-        if (!soundOn || gameOver || won) return;
-
-        const note = musicNotes[musicIndex % musicNotes.length];
-
-        if (note > 0) {
-            tone(note, 0.13, "square", 0.018);
-        }
-
-        musicIndex++;
-    }, 180);
+ musicTimer=setInterval(()=>{
+  if(!soundOn)return;
+  playTone(melody[musicIndex],0.16,"square",0.018);
+  musicIndex=(musicIndex+1)%melody.length;
+ },220);
 }
 
-function stopMusic() {
-    if (musicTimer) {
-        clearInterval(musicTimer);
-        musicTimer = null;
-    }
+function stopMusic(){
+ if(musicTimer){
+  clearInterval(musicTimer);
+  musicTimer=null;
+ }
 }
 
-function eatSound() {
-    tone(500, 0.045, "square", 0.035);
-    setTimeout(() => tone(700, 0.045, "square", 0.025), 45);
+function toggleSound(){
+ soundOn=!soundOn;
+
+ if(soundOn){
+  initAudio();
+  document.getElementById("soundButton").textContent="SOUND: AN";
+  playTone(523,0.15);
+  startMusic();
+ }else{
+  stopMusic();
+  document.getElementById("soundButton").textContent="SOUND: AUS";
+ }
 }
 
-function ghostSound() {
-    tone(180, 0.18, "sawtooth", 0.035);
-    setTimeout(() => tone(130, 0.18, "sawtooth", 0.025), 100);
+function paddleSound(){
+ playTone(520,0.09,"square",0.04);
 }
 
-function gameOverSound() {
-    stopMusic();
-
-    [440, 392, 330, 262, 196].forEach((note, index) => {
-        setTimeout(() => tone(note, 0.22, "square", 0.035), index * 190);
-    });
+function computerSound(){
+ playTone(350,0.09,"square",0.035);
 }
 
-function winSound() {
-    stopMusic();
-
-    [523, 659, 784, 1047, 784, 1047].forEach((note, index) => {
-        setTimeout(() => tone(note, 0.18, "square", 0.035), index * 130);
-    });
+function wallSound(){
+ playTone(180,0.07,"triangle",0.035);
 }
 
-function toggleSound() {
-    initAudio();
-
-    soundOn = !soundOn;
-
-    const button = document.getElementById("soundButton");
-
-    if (soundOn) {
-        button.textContent = "🔊 SOUND: AN";
-        startMusic();
-        tone(523, 0.12);
-    } else {
-        button.textContent = "🔇 SOUND: AUS";
-        stopMusic();
-    }
+function pointSound(){
+ playTone(660,0.12);
+ setTimeout(()=>playTone(880,0.16),120);
 }
 
-function finishGame(wonGame) {
-    if (gameOver || won) return;
-
-    if (wonGame) {
-        won = true;
-        winSound();
-    } else {
-        gameOver = true;
-        gameOverSound();
-    }
+function winSound(){
+ [523,659,784,1047].forEach((freq,i)=>{
+  setTimeout(()=>playTone(freq,0.2),i*150);
+ });
 }
 
-/* =========================
-   GAME
-========================= */
-
-function restart() {
-    map = originalMap.map(row => row.split(""));
-
-    player = {
-        x: 1,
-        y: 1,
-        dx: 0,
-        dy: 0
-    };
-
-    ghosts = [
-        {x: 10, y: 7, color: "cyan"},
-        {x: 9, y: 8, color: "orange"}
-    ];
-
-    // Geister-Startfelder freimachen
-    ghosts.forEach(g => {
-        map[g.y][g.x] = " ";
-    });
-
-    score = 0;
-    gameOver = false;
-    won = false;
-    mouth = 0;
-
-    updateScore();
-    draw();
-
-    if (soundOn) {
-        startMusic();
-    }
+function loseSound(){
+ [440,349,294,220].forEach((freq,i)=>{
+  setTimeout(()=>playTone(freq,0.25),i*180);
+ });
 }
 
-function updateScore() {
-    document.getElementById("score").innerText =
-        "Punkte: " + score;
+// BALL
+function resetBall(direction){
+ ball.x=400;
+ ball.y=225;
+ ball.vx=0.8*direction;
+ ball.vy=(Math.random()*0.8-0.4);
 }
 
-function wall(x, y) {
-    return !map[y] || map[y][x] === "#";
+function startGame(){
+ player.score=0;
+ computer.score=0;
+ player.y=180;
+ computer.y=180;
+ winner="";
+ resetBall(Math.random()<0.5?1:-1);
+ running=true;
+ updateScore();
 }
 
-function draw() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Labyrinth zeichnen
-    for (let y = 0; y < map.length; y++) {
-        for (let x = 0; x < map[y].length; x++) {
-            let px = x * tile;
-            let py = y * tile;
-
-            if (map[y][x] === "#") {
-                ctx.fillStyle = "#1010cc";
-                ctx.fillRect(px, py, tile, tile);
-
-                ctx.strokeStyle = "#4444ff";
-                ctx.strokeRect(px + 2, py + 2, tile - 4, tile - 4);
-
-            } else if (map[y][x] === ".") {
-                ctx.fillStyle = "#ffdb99";
-                ctx.beginPath();
-                ctx.arc(
-                    px + tile / 2,
-                    py + tile / 2,
-                    3,
-                    0,
-                    Math.PI * 2
-                );
-                ctx.fill();
-            }
-        }
-    }
-
-    // Pac-Man zeichnen
-    ctx.fillStyle = "yellow";
-    ctx.beginPath();
-
-    let angle = 0.25 + Math.abs(Math.sin(mouth)) * 0.25;
-    let direction = Math.atan2(player.dy, player.dx);
-
-    if (player.dx === 0 && player.dy === 0) {
-        direction = 0;
-    }
-
-    ctx.arc(
-        player.x * tile + tile / 2,
-        player.y * tile + tile / 2,
-        tile / 2 - 2,
-        direction + angle,
-        direction + Math.PI * 2 - angle
-    );
-
-    ctx.lineTo(
-        player.x * tile + tile / 2,
-        player.y * tile + tile / 2
-    );
-
-    ctx.fill();
-
-    // Geister zeichnen
-    ghosts.forEach(g => {
-        let x = g.x * tile;
-        let y = g.y * tile;
-
-        ctx.fillStyle = g.color;
-        ctx.beginPath();
-        ctx.arc(x + 12, y + 12, 10, Math.PI, 0);
-        ctx.lineTo(x + 22, y + 22);
-        ctx.lineTo(x + 17, y + 18);
-        ctx.lineTo(x + 12, y + 22);
-        ctx.lineTo(x + 7, y + 18);
-        ctx.lineTo(x + 2, y + 22);
-        ctx.lineTo(x + 2, y + 12);
-        ctx.fill();
-
-        // Augen
-        ctx.fillStyle = "white";
-        ctx.beginPath();
-        ctx.arc(x + 8, y + 10, 4, 0, Math.PI * 2);
-        ctx.arc(x + 16, y + 10, 4, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = "blue";
-        ctx.beginPath();
-        ctx.arc(x + 9, y + 10, 2, 0, Math.PI * 2);
-        ctx.arc(x + 17, y + 10, 2, 0, Math.PI * 2);
-        ctx.fill();
-    });
-
-    if (gameOver || won) {
-        ctx.fillStyle = "rgba(0,0,0,0.8)";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-        ctx.fillStyle = won ? "yellow" : "red";
-        ctx.font = "bold 30px Courier New";
-        ctx.textAlign = "center";
-
-        ctx.fillText(
-            won ? "GEWONNEN!" : "GAME OVER",
-            canvas.width / 2,
-            canvas.height / 2
-        );
-
-        ctx.font = "15px Courier New";
-        ctx.fillStyle = "white";
-
-        ctx.fillText(
-            "Drücke NEUSTART",
-            canvas.width / 2,
-            canvas.height / 2 + 35
-        );
-    }
+function updateScore(){
+ document.getElementById("s1").textContent=player.score;
+ document.getElementById("s2").textContent=computer.score;
 }
 
-function movePlayer() {
-    let nx = player.x + player.dx;
-    let ny = player.y + player.dy;
-
-    if (!wall(nx, ny)) {
-        player.x = nx;
-        player.y = ny;
-
-        if (map[ny][nx] === ".") {
-            map[ny][nx] = " ";
-            score += 10;
-            updateScore();
-            eatSound();
-        }
-    }
-
-    if (map.every(row => row.every(c => c !== "."))) {
-        finishGame(true);
-    }
-
-    // Geister berühren
-    ghosts.forEach(g => {
-        if (g.x === player.x && g.y === player.y) {
-            finishGame(false);
-        }
-    });
-}
-
-function moveGhosts() {
-    ghosts.forEach(g => {
-        let options = [
-            {x: 0, y: -1},
-            {x: 0, y: 1},
-            {x: -1, y: 0},
-            {x: 1, y: 0}
-        ];
-
-        options = options.filter(d =>
-            !wall(g.x + d.x, g.y + d.y)
-        );
-
-        if (options.length === 0) return;
-
-        options.sort((a, b) => {
-            let da =
-                Math.abs(g.x + a.x - player.x) +
-                Math.abs(g.y + a.y - player.y);
-
-            let db =
-                Math.abs(g.x + b.x - player.x) +
-                Math.abs(g.y + b.y - player.y);
-
-            return da - db;
-        });
-
-        let choice = Math.random() < 0.75
-            ? options[0]
-            : options[Math.floor(Math.random() * options.length)];
-
-        g.x += choice.x;
-        g.y += choice.y;
-
-        if (g.x === player.x && g.y === player.y) {
-            finishGame(false);
-        }
-    });
-}
-
-document.addEventListener("keydown", function(e) {
-    if (gameOver || won) return;
-
-    let keys = {
-        ArrowUp: [0, -1],
-        ArrowDown: [0, 1],
-        ArrowLeft: [-1, 0],
-        ArrowRight: [1, 0],
-        w: [0, -1],
-        s: [0, 1],
-        a: [-1, 0],
-        d: [1, 0],
-        W: [0, -1],
-        S: [0, 1],
-        A: [-1, 0],
-        D: [1, 0]
-    };
-
-    if (keys[e.key]) {
-        e.preventDefault();
-        player.dx = keys[e.key][0];
-        player.dy = keys[e.key][1];
-    }
+document.addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+ if(["ArrowUp","ArrowDown"," "].includes(e.key))e.preventDefault();
 });
 
-setInterval(() => {
-    if (gameOver || won) {
-        draw();
-        return;
-    }
+document.addEventListener("keyup",e=>{
+ keys[e.key.toLowerCase()]=false;
+});
 
-    movePlayer();
-    mouth += 0.5;
+function touchButton(id,key){
+ const el=document.getElementById(id);
 
-    if (Math.floor(Date.now() / 250) % 2 === 0) {
-        moveGhosts();
-    }
+ el.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  keys[key]=true;
+ });
 
-    draw();
-}, 250);
+ ["pointerup","pointerleave","pointercancel"].forEach(ev=>{
+  el.addEventListener(ev,()=>keys[key]=false);
+ });
+}
 
-restart();
+touchButton("up","arrowup");
+touchButton("down","arrowdown");
 
+// DRAW
+function draw(){
+ ctx.fillStyle="#000";
+ ctx.fillRect(0,0,800,450);
+
+ ctx.strokeStyle="#333";
+ ctx.setLineDash([12,12]);
+ ctx.lineWidth=4;
+ ctx.beginPath();
+ ctx.moveTo(400,0);
+ ctx.lineTo(400,450);
+ ctx.stroke();
+ ctx.setLineDash([]);
+
+ ctx.fillStyle="#00ffcc";
+ ctx.shadowColor="#00ffcc";
+ ctx.shadowBlur=15;
+
+ ctx.fillRect(player.x,player.y,player.w,player.h);
+ ctx.fillRect(computer.x,computer.y,computer.w,computer.h);
+ ctx.fillRect(ball.x,ball.y,ball.size,ball.size);
+
+ ctx.shadowBlur=0;
+
+ if(!running){
+  ctx.fillStyle="#fff";
+  ctx.textAlign="center";
+  ctx.font="25px monospace";
+  ctx.fillText(winner||"PONG",400,205);
+  ctx.font="15px monospace";
+  ctx.fillText(winner?"SPIEL VORBEI":"START DRÜCKEN",400,245);
+ }
+}
+
+// GAME LOOP
+function update(){
+ if(running){
+
+  // SPIELERSTEUERUNG
+  if(keys["w"]||keys["arrowup"])player.y-=5;
+  if(keys["s"]||keys["arrowdown"])player.y+=5;
+
+  player.y=Math.max(0,Math.min(360,player.y));
+
+  // COMPUTER-KI
+  let target=ball.y+ball.size/2;
+  let center=computer.y+computer.h/2;
+
+  if(center<target-10)computer.y+=2.2;
+  if(center>target+10)computer.y-=2.2;
+
+  computer.y=Math.max(0,Math.min(360,computer.y));
+
+  // BALL BEWEGEN
+  ball.x+=ball.vx;
+  ball.y+=ball.vy;
+
+  // WANDTREFFER
+  if(ball.y<=0||ball.y+ball.size>=450){
+   ball.vy*=-1;
+   wallSound();
+  }
+
+  // SPIELER TRIFFT BALL
+  if(ball.vx<0&&
+     ball.x<=player.x+player.w&&
+     ball.x+ball.size>=player.x&&
+     ball.y+ball.size>=player.y&&
+     ball.y<=player.y+player.h){
+
+   ball.x=player.x+player.w;
+   ball.vx=Math.abs(ball.vx);
+   ball.vy+=((ball.y+ball.size/2)-(player.y+player.h/2))*0.025;
+   paddleSound();
+  }
+
+  // COMPUTER TRIFFT BALL
+  if(ball.vx>0&&
+     ball.x+ball.size>=computer.x&&
+     ball.x<=computer.x+computer.w&&
+     ball.y+ball.size>=computer.y&&
+     ball.y<=computer.y+computer.h){
+
+   ball.x=computer.x-ball.size;
+   ball.vx=-Math.abs(ball.vx);
+   ball.vy+=((ball.y+ball.size/2)-(computer.y+computer.h/2))*0.025;
+   computerSound();
+  }
+
+  // PUNKT FÜR COMPUTER
+  if(ball.x<0){
+   computer.score++;
+   updateScore();
+   pointSound();
+
+   if(computer.score>=10){
+    winner="COMPUTER GEWINNT!";
+    running=false;
+    stopMusic();
+    loseSound();
+   }else{
+    resetBall(1);
+   }
+  }
+
+  // PUNKT FÜR SPIELER
+  if(ball.x>800){
+   player.score++;
+   updateScore();
+   pointSound();
+
+   if(player.score>=10){
+    winner="DU GEWINNST!";
+    running=false;
+    stopMusic();
+    winSound();
+   }else{
+    resetBall(-1);
+   }
+  }
+ }
+
+ draw();
+ requestAnimationFrame(update);
+}
+
+update();
 </script>
 </body>
 </html>
