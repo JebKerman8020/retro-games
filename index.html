@@ -34,7 +34,7 @@
             background-color: chartreuse;
         }
 
-        /* Spielebilder mittig ausrichten */
+        /* Spiele nebeneinander und mittig */
         #spiele {
             display: flex;
             justify-content: center;
@@ -49,6 +49,68 @@
             width: 120px;
             height: auto;
             display: block;
+        }
+
+        /* Feedback-Bereich */
+        #feedback {
+            font-family: 'Trebuchet MS', sans-serif;
+            background-color: #101020;
+            color: white;
+            text-align: center;
+            padding: 25px;
+            margin-top: 20px;
+            border-top: 4px solid chartreuse;
+        }
+
+        #feedback h2 {
+            color: chartreuse;
+            text-shadow: 0 0 10px chartreuse;
+        }
+
+        #feedback p {
+            color: white;
+        }
+
+        #feedback form {
+            max-width: 500px;
+            margin: auto;
+        }
+
+        #feedback input,
+        #feedback textarea {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border: 2px solid chartreuse;
+            border-radius: 5px;
+            background-color: #202035;
+            color: white;
+            font-family: 'Trebuchet MS', sans-serif;
+            font-size: 15px;
+        }
+
+        #feedback textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        #feedback button {
+            background-color: chartreuse;
+            color: black;
+            border: none;
+            padding: 14px 25px;
+            margin-top: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            font-family: 'Trebuchet MS', sans-serif;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+
+        #feedback button:hover {
+            background-color: #aaff55;
+            box-shadow: 0 0 15px chartreuse;
         }
 
     </style>
@@ -124,6 +186,42 @@
             Alle Spiele werden ohne Garantie bereitgestellt.
             Für Inhalte externer Websites übernehmen wir keine Verantwortung.
         </h4>
+
+    </div>
+
+    <!-- Feedback-Bereich -->
+    <div id="feedback">
+
+        <h2>ARCADE FEEDBACK</h2>
+
+        <p>
+            Hast du Verbesserungsvorschläge oder Ideen für neue Spiele?
+            Dann schreib uns!
+        </p>
+
+        <form action="https://formspree.io/f/mzegjzzw" method="POST">
+
+            <input
+                type="text"
+                name="name"
+                placeholder="Dein Name (optional)"
+            >
+
+            <textarea
+                name="message"
+                placeholder="Dein Verbesserungsvorschlag..."
+                required
+            ></textarea>
+
+            <button type="submit">
+                VORSCHLAG ABSENDEN ▶
+            </button>
+
+        </form>
+
+        <p>
+            Danke, dass du hilfst, unsere Arcade besser zu machen!
+        </p>
 
     </div>
 
