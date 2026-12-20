@@ -124,6 +124,7 @@ button.secondary {
   <div class="controls">
     <button id="startBtn">SPIEL STARTEN</button>
     <button id="pauseBtn" class="secondary">PAUSE</button>
+    <button id="soundBtn" class="secondary">SOUND: AUS</button>
   </div>
 </div>
 
@@ -143,6 +144,125 @@ const levelEl = document.getElementById("level");
 
 const W = canvas.width;
 const H = canvas.height;
+
+// ==========================
+// SOUND SYSTEM
+// ==========================
+
+let audioCtx = null;
+let soundOn = false;
+let musicTimer = null;
+let musicIndex = 0;
+
+const melody = [
+  262, 330, 392, 330,
+  294, 349, 440, 349,
+  262, 330, 392, 523,
+  440, 392, 330, 294
+];
+
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+}
+
+function playTone(freq, duration = 0.1, type = "square", volume = 0.035) {
+  if (!soundOn || !audioCtx) return;
+
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+  gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(
+    0.001,
+    audioCtx.currentTime + duration
+  );
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+function startMusic() {
+  stopMusic();
+
+  if (!soundOn) return;
+
+  musicTimer = setInterval(() => {
+    if (!soundOn) return;
+
+    playTone(melody[musicIndex], 0.17, "square", 0.012);
+    musicIndex = (musicIndex + 1) % melody.length;
+  }, 210);
+}
+
+function stopMusic() {
+  if (musicTimer) {
+    clearInterval(musicTimer);
+    musicTimer = null;
+  }
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+
+  const button = document.getElementById("soundBtn");
+
+  if (soundOn) {
+    initAudio();
+    button.textContent = "SOUND: AN";
+    playTone(523, 0.15);
+    startMusic();
+  } else {
+    stopMusic();
+    button.textContent = "SOUND: AUS";
+  }
+}
+
+function paddleSound() {
+  playTone(620, 0.09, "square", 0.04);
+}
+
+function wallSound() {
+  playTone(390, 0.07, "triangle", 0.035);
+}
+
+function brickSound() {
+  const notes = [440, 523, 587, 659, 784];
+  const note = notes[Math.floor(Math.random() * notes.length)];
+  playTone(note, 0.09, "square", 0.035);
+}
+
+function loseLifeSound() {
+  playTone(220, 0.25, "sawtooth", 0.04);
+  setTimeout(() => playTone(150, 0.3, "sawtooth", 0.035), 180);
+}
+
+function levelSound() {
+  [523, 659, 784, 1047].forEach((freq, i) => {
+    setTimeout(() => playTone(freq, 0.18), i * 130);
+  });
+}
+
+function gameOverSound() {
+  [440, 392, 330, 262, 196].forEach((freq, i) => {
+    setTimeout(() => playTone(freq, 0.22, "square"), i * 160);
+  });
+}
+
+// ==========================
+// GAME VARIABLES
+// ==========================
 
 let score = 0;
 let lives = 3;
@@ -169,7 +289,6 @@ const ball = {
   speed: 0
 };
 
-// Sehr langsamer Spielstart und sanfte Beschleunigung
 const START_SPEED = 1.8;
 const MAX_SPEED = 5;
 const SPEED_INCREASE = 0.025;
@@ -250,6 +369,8 @@ function startGame() {
   paused = false;
   gameOver = false;
   particles = [];
+  keys.left = false;
+  keys.right = false;
 
   createBricks();
   resetBall();
@@ -265,11 +386,15 @@ function togglePause() {
   if (!running || gameOver) return;
 
   paused = !paused;
+
   document.getElementById("pauseBtn").textContent =
     paused ? "WEITER" : "PAUSE";
 
-  if (!paused) loop();
-  else draw();
+  if (!paused) {
+    loop();
+  } else {
+    draw();
+  }
 }
 
 function drawBackground() {
@@ -422,17 +547,20 @@ function updateBall() {
   if (ball.x - ball.r < 0) {
     ball.x = ball.r;
     ball.dx = Math.abs(ball.dx);
+    wallSound();
   }
 
   if (ball.x + ball.r > W) {
     ball.x = W - ball.r;
     ball.dx = -Math.abs(ball.dx);
+    wallSound();
   }
 
   // Decke
   if (ball.y - ball.r < 0) {
     ball.y = ball.r;
     ball.dy = Math.abs(ball.dy);
+    wallSound();
   }
 
   // Schläger
@@ -453,6 +581,8 @@ function updateBall() {
 
     ball.dx = Math.sin(angle) * speed;
     ball.dy = -Math.cos(angle) * speed;
+
+    paddleSound();
   }
 
   // Blöcke
@@ -472,6 +602,7 @@ function updateBall() {
       increaseBallSpeed();
 
       createParticles(ball.x, ball.y, brick.color);
+      brickSound();
       updateHUD();
     }
   });
@@ -480,6 +611,7 @@ function updateBall() {
   if (ball.y - ball.r > H) {
     lives--;
     updateHUD();
+    loseLifeSound();
 
     if (lives <= 0) {
       endGame();
@@ -495,13 +627,16 @@ function updateBall() {
     createBricks();
     resetBall();
     updateHUD();
+    levelSound();
   }
 }
 
 function endGame() {
   running = false;
   gameOver = true;
+  stopMusic();
   document.getElementById("pauseBtn").textContent = "PAUSE";
+  gameOverSound();
   draw();
 }
 
@@ -561,6 +696,7 @@ canvas.addEventListener("pointermove", movePaddle);
 // Buttons
 document.getElementById("startBtn").addEventListener("click", startGame);
 document.getElementById("pauseBtn").addEventListener("click", togglePause);
+document.getElementById("soundBtn").addEventListener("click", toggleSound);
 
 // Anfangsbild
 createBricks();
