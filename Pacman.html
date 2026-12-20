@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -7,75 +7,59 @@
 <title>Retro Pac-Man</title>
 
 <style>
-    body {
-        background: #050505;
-        color: yellow;
-        font-family: 'Courier New', monospace;
-        text-align: center;
-        margin: 0;
-        padding: 20px;
-    }
+body {
+    background: #050505;
+    color: yellow;
+    font-family: 'Courier New', monospace;
+    text-align: center;
+    margin: 0;
+    padding: 20px;
+}
 
-    h1 {
-        color: yellow;
-        font-size: 42px;
-        text-shadow: 0 0 12px yellow;
-    }
+h1 {
+    color: yellow;
+    font-size: 42px;
+    text-shadow: 0 0 12px yellow;
+}
 
-    #score {
-        font-size: 22px;
-        margin: 15px;
-    }
+#score {
+    font-size: 22px;
+    margin: 15px;
+}
 
-    canvas {
-        background: black;
-        border: 4px solid blue;
-        box-shadow: 0 0 20px blue;
-        max-width: 100%;
-        height: auto;
-    }
+canvas {
+    background: black;
+    border: 4px solid blue;
+    box-shadow: 0 0 20px blue;
+    max-width: 100%;
+    height: auto;
+}
 
-    button {
-        background: yellow;
-        color: black;
-        border: none;
-        padding: 12px 25px;
-        margin: 10px;
-        font-size: 18px;
-        font-weight: bold;
-        cursor: pointer;
-        touch-action: none;
-    }
+button {
+    background: yellow;
+    color: black;
+    border: none;
+    padding: 12px 25px;
+    margin: 15px;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+}
 
-    button:hover {
-        background: orange;
-    }
+button:hover {
+    background: orange;
+}
 
-    p {
-        color: white;
-    }
+#soundButton {
+    background: #2222aa;
+    color: white;
+    border: 2px solid #5555ff;
+    box-shadow: 0 0 10px blue;
+}
 
-    #touchControls {
-        display: none;
-        margin: 15px auto;
-        width: 190px;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 5px;
-    }
-
-    #touchControls button {
-        margin: 0;
-        padding: 15px 5px;
-        font-size: 25px;
-    }
-
-    #touchControls.active {
-        display: grid;
-    }
-
-    #touchControls button:active {
-        background: orange;
-    }
+p {
+    color: white;
+}
 </style>
 </head>
 
@@ -90,29 +74,11 @@
 <br>
 
 <button onclick="restart()">NEUSTART</button>
-
-<br>
-
-<button id="touchToggle" onclick="toggleTouch()">
-    TOUCH-MODUS
-</button>
-
-<div id="touchControls">
-
-    <div></div>
-    <button onclick="setDirection(0,-1)">⬆️</button>
-    <div></div>
-
-    <button onclick="setDirection(-1,0)">⬅️</button>
-    <button onclick="setDirection(0,1)">⬇️</button>
-    <button onclick="setDirection(1,0)">➡️</button>
-
-</div>
+<button id="soundButton" onclick="toggleSound()">🔇 SOUND: AUS</button>
 
 <p>Steuerung: Pfeiltasten oder WASD</p>
 
 <script>
-
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
@@ -147,36 +113,141 @@ let mouth = 0;
 canvas.width = originalMap[0].length * tile;
 canvas.height = originalMap.length * tile;
 
-// TOUCH-MODUS
+/* =========================
+   SOUND SYSTEM
+========================= */
 
-let touchMode = false;
+let audioCtx = null;
+let soundOn = false;
+let musicTimer = null;
+let musicIndex = 0;
 
-function toggleTouch() {
+const musicNotes = [
+    262, 330, 392, 523,
+    392, 330, 294, 330,
+    392, 523, 587, 523,
+    392, 330, 262, 294,
+    330, 392, 440, 392,
+    330, 294, 262, 0
+];
 
-    touchMode = !touchMode;
+function initAudio() {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
 
-    const controls = document.getElementById("touchControls");
-    const button = document.getElementById("touchToggle");
-
-    if (touchMode) {
-        controls.classList.add("active");
-        button.innerText = "TOUCH-MODUS AUSSCHALTEN";
-    } else {
-        controls.classList.remove("active");
-        button.innerText = "TOUCH-MODUS";
+    if (audioCtx.state === "suspended") {
+        audioCtx.resume();
     }
 }
 
-function setDirection(dx, dy) {
+function tone(freq, duration = 0.1, type = "square", volume = 0.035) {
+    if (!soundOn || !audioCtx || freq <= 0) return;
 
-    if (gameOver || won) return;
+    const oscillator = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
 
-    player.dx = dx;
-    player.dy = dy;
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(freq, audioCtx.currentTime);
+
+    gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+        0.001,
+        audioCtx.currentTime + duration
+    );
+
+    oscillator.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    oscillator.start();
+    oscillator.stop(audioCtx.currentTime + duration);
 }
 
-function restart() {
+function startMusic() {
+    if (!soundOn || musicTimer) return;
 
+    musicIndex = 0;
+
+    musicTimer = setInterval(() => {
+        if (!soundOn || gameOver || won) return;
+
+        const note = musicNotes[musicIndex % musicNotes.length];
+
+        if (note > 0) {
+            tone(note, 0.13, "square", 0.018);
+        }
+
+        musicIndex++;
+    }, 180);
+}
+
+function stopMusic() {
+    if (musicTimer) {
+        clearInterval(musicTimer);
+        musicTimer = null;
+    }
+}
+
+function eatSound() {
+    tone(500, 0.045, "square", 0.035);
+    setTimeout(() => tone(700, 0.045, "square", 0.025), 45);
+}
+
+function ghostSound() {
+    tone(180, 0.18, "sawtooth", 0.035);
+    setTimeout(() => tone(130, 0.18, "sawtooth", 0.025), 100);
+}
+
+function gameOverSound() {
+    stopMusic();
+
+    [440, 392, 330, 262, 196].forEach((note, index) => {
+        setTimeout(() => tone(note, 0.22, "square", 0.035), index * 190);
+    });
+}
+
+function winSound() {
+    stopMusic();
+
+    [523, 659, 784, 1047, 784, 1047].forEach((note, index) => {
+        setTimeout(() => tone(note, 0.18, "square", 0.035), index * 130);
+    });
+}
+
+function toggleSound() {
+    initAudio();
+
+    soundOn = !soundOn;
+
+    const button = document.getElementById("soundButton");
+
+    if (soundOn) {
+        button.textContent = "🔊 SOUND: AN";
+        startMusic();
+        tone(523, 0.12);
+    } else {
+        button.textContent = "🔇 SOUND: AUS";
+        stopMusic();
+    }
+}
+
+function finishGame(wonGame) {
+    if (gameOver || won) return;
+
+    if (wonGame) {
+        won = true;
+        winSound();
+    } else {
+        gameOver = true;
+        gameOverSound();
+    }
+}
+
+/* =========================
+   GAME
+========================= */
+
+function restart() {
     map = originalMap.map(row => row.split(""));
 
     player = {
@@ -191,6 +262,7 @@ function restart() {
         {x: 9, y: 8, color: "orange"}
     ];
 
+    // Geister-Startfelder freimachen
     ghosts.forEach(g => {
         map[g.y][g.x] = " ";
     });
@@ -198,9 +270,14 @@ function restart() {
     score = 0;
     gameOver = false;
     won = false;
+    mouth = 0;
 
     updateScore();
     draw();
+
+    if (soundOn) {
+        startMusic();
+    }
 }
 
 function updateScore() {
@@ -213,17 +290,15 @@ function wall(x, y) {
 }
 
 function draw() {
-
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+    // Labyrinth zeichnen
     for (let y = 0; y < map.length; y++) {
         for (let x = 0; x < map[y].length; x++) {
-
             let px = x * tile;
             let py = y * tile;
 
             if (map[y][x] === "#") {
-
                 ctx.fillStyle = "#1010cc";
                 ctx.fillRect(px, py, tile, tile);
 
@@ -231,15 +306,21 @@ function draw() {
                 ctx.strokeRect(px + 2, py + 2, tile - 4, tile - 4);
 
             } else if (map[y][x] === ".") {
-
                 ctx.fillStyle = "#ffdb99";
                 ctx.beginPath();
-                ctx.arc(px + tile / 2, py + tile / 2, 3, 0, Math.PI * 2);
+                ctx.arc(
+                    px + tile / 2,
+                    py + tile / 2,
+                    3,
+                    0,
+                    Math.PI * 2
+                );
                 ctx.fill();
             }
         }
     }
 
+    // Pac-Man zeichnen
     ctx.fillStyle = "yellow";
     ctx.beginPath();
 
@@ -265,8 +346,8 @@ function draw() {
 
     ctx.fill();
 
+    // Geister zeichnen
     ghosts.forEach(g => {
-
         let x = g.x * tile;
         let y = g.y * tile;
 
@@ -281,6 +362,7 @@ function draw() {
         ctx.lineTo(x + 2, y + 12);
         ctx.fill();
 
+        // Augen
         ctx.fillStyle = "white";
         ctx.beginPath();
         ctx.arc(x + 8, y + 10, 4, 0, Math.PI * 2);
@@ -295,7 +377,6 @@ function draw() {
     });
 
     if (gameOver || won) {
-
         ctx.fillStyle = "rgba(0,0,0,0.8)";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -311,6 +392,7 @@ function draw() {
 
         ctx.font = "15px Courier New";
         ctx.fillStyle = "white";
+
         ctx.fillText(
             "Drücke NEUSTART",
             canvas.width / 2,
@@ -320,12 +402,10 @@ function draw() {
 }
 
 function movePlayer() {
-
     let nx = player.x + player.dx;
     let ny = player.y + player.dy;
 
     if (!wall(nx, ny)) {
-
         player.x = nx;
         player.y = ny;
 
@@ -333,24 +413,24 @@ function movePlayer() {
             map[ny][nx] = " ";
             score += 10;
             updateScore();
+            eatSound();
         }
     }
 
     if (map.every(row => row.every(c => c !== "."))) {
-        won = true;
+        finishGame(true);
     }
 
+    // Geister berühren
     ghosts.forEach(g => {
         if (g.x === player.x && g.y === player.y) {
-            gameOver = true;
+            finishGame(false);
         }
     });
 }
 
 function moveGhosts() {
-
     ghosts.forEach(g => {
-
         let options = [
             {x: 0, y: -1},
             {x: 0, y: 1},
@@ -365,7 +445,6 @@ function moveGhosts() {
         if (options.length === 0) return;
 
         options.sort((a, b) => {
-
             let da =
                 Math.abs(g.x + a.x - player.x) +
                 Math.abs(g.y + a.y - player.y);
@@ -385,13 +464,12 @@ function moveGhosts() {
         g.y += choice.y;
 
         if (g.x === player.x && g.y === player.y) {
-            gameOver = true;
+            finishGame(false);
         }
     });
 }
 
 document.addEventListener("keydown", function(e) {
-
     if (gameOver || won) return;
 
     let keys = {
@@ -402,7 +480,11 @@ document.addEventListener("keydown", function(e) {
         w: [0, -1],
         s: [0, 1],
         a: [-1, 0],
-        d: [1, 0]
+        d: [1, 0],
+        W: [0, -1],
+        S: [0, 1],
+        A: [-1, 0],
+        D: [1, 0]
     };
 
     if (keys[e.key]) {
@@ -413,7 +495,6 @@ document.addEventListener("keydown", function(e) {
 });
 
 setInterval(() => {
-
     if (gameOver || won) {
         draw();
         return;
@@ -427,13 +508,10 @@ setInterval(() => {
     }
 
     draw();
-
 }, 250);
 
 restart();
 
 </script>
-
 </body>
 </html>
-```
