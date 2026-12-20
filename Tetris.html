@@ -78,13 +78,8 @@ canvas {
   margin-bottom: 12px;
 }
 
-.stat {
-  margin-bottom: 9px;
-}
-
-.value {
-  font-size: 13px;
-}
+.stat { margin-bottom: 9px; }
+.value { font-size: 13px; }
 
 #message {
   position: absolute;
@@ -181,6 +176,29 @@ canvas {
   text-align: center;
 }
 
+.sound-control {
+  text-align: center;
+  margin-top: 20px;
+}
+
+.sound-btn {
+  border: none;
+  border-radius: 15px;
+  background: #34363a;
+  color: #eee;
+  padding: 9px 16px;
+  font-family: monospace;
+  font-weight: bold;
+  font-size: 11px;
+  cursor: pointer;
+  box-shadow: 0 3px #18191c;
+}
+
+.sound-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px #18191c;
+}
+
 </style>
 </head>
 <body>
@@ -231,7 +249,7 @@ canvas {
     </div>
   </div>
 
-  <div class="action-label">A: FALLEN  B: DREHEN</div>
+  <div class="action-label">A: FALLEN &nbsp; B: DREHEN</div>
 
   <div class="bottom">
     <div>
@@ -242,6 +260,10 @@ canvas {
       <button class="btn small-btn" id="pause"></button>
       <div class="bottom-label">PAUSE</div>
     </div>
+  </div>
+
+  <div class="sound-control">
+    <button class="sound-btn" id="sound">🔇 SOUND: AUS</button>
   </div>
 </div>
 
@@ -258,6 +280,138 @@ const SIZE = 20;
 const DARK = "#0f380f";
 const MID = "#306230";
 const LIGHT = "#8bac0f";
+
+/* =========================
+   SOUND SYSTEM
+========================= */
+
+let audioCtx = null;
+let soundOn = false;
+let musicTimer = null;
+let musicStep = 0;
+
+const melody = [
+  659, 494, 523, 587,
+  523, 494, 440, 440,
+  523, 659, 587, 523,
+  494, 523, 587, 659,
+  523, 440, 392, 440,
+  494, 523, 494, 440
+];
+
+function initAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume();
+  }
+}
+
+function playTone(frequency, duration = 0.1, type = "square", volume = 0.035) {
+  if (!soundOn || !audioCtx) return;
+
+  const oscillator = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+
+  gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(
+    0.001,
+    audioCtx.currentTime + duration
+  );
+
+  oscillator.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  oscillator.start();
+  oscillator.stop(audioCtx.currentTime + duration);
+}
+
+function playMove() {
+  playTone(220, 0.045, "square", 0.018);
+}
+
+function playRotate() {
+  playTone(440, 0.08, "square", 0.025);
+}
+
+function playDrop() {
+  playTone(110, 0.16, "triangle", 0.04);
+}
+
+function playLineClear(count) {
+  const notes = count === 4
+    ? [523, 659, 784, 1047]
+    : [523, 659, 784];
+
+  notes.forEach((note, index) => {
+    setTimeout(() => playTone(note, 0.16, "square", 0.035), index * 90);
+  });
+}
+
+function playGameOver() {
+  [440, 392, 330, 262].forEach((note, index) => {
+    setTimeout(() => playTone(note, 0.22, "triangle", 0.04), index * 180);
+  });
+}
+
+function playLevelUp() {
+  [523, 659, 784, 1047].forEach((note, index) => {
+    setTimeout(() => playTone(note, 0.12, "square", 0.03), index * 80);
+  });
+}
+
+function startMusic() {
+  if (!soundOn || musicTimer) return;
+
+  musicStep = 0;
+
+  musicTimer = setInterval(() => {
+    if (!soundOn || !running || paused) return;
+
+    const note = melody[musicStep % melody.length];
+    playTone(note, 0.13, "square", 0.018);
+
+    if (musicStep % 4 === 0) {
+      playTone(note / 2, 0.18, "triangle", 0.012);
+    }
+
+    musicStep++;
+  }, 170);
+}
+
+function stopMusic() {
+  if (musicTimer) {
+    clearInterval(musicTimer);
+    musicTimer = null;
+  }
+}
+
+function toggleSound() {
+  initAudio();
+  soundOn = !soundOn;
+
+  const button = document.getElementById("sound");
+
+  if (soundOn) {
+    button.textContent = "🔊 SOUND: AN";
+    startMusic();
+    playTone(659, 0.12);
+  } else {
+    button.textContent = "🔇 SOUND: AUS";
+    stopMusic();
+  }
+}
+
+document.getElementById("sound").addEventListener("click", toggleSound);
+
+/* =========================
+   GAME
+========================= */
 
 const shapes = [
   [[1,1,1,1]],
@@ -280,6 +434,7 @@ document.getElementById("best").textContent = best;
 
 function newPiece() {
   const shape = shapes[Math.floor(Math.random() * shapes.length)];
+
   return {
     shape: shape.map(row => [...row]),
     x: Math.floor(COLS / 2) - Math.ceil(shape[0].length / 2),
@@ -298,10 +453,14 @@ function reset() {
   running = true;
   dropTime = 0;
   lastTime = 0;
+
   updateStats();
   document.getElementById("message").classList.add("hidden");
+
   cancelAnimationFrame(animation);
   animation = requestAnimationFrame(loop);
+
+  if (soundOn) startMusic();
 }
 
 function updateStats() {
@@ -334,37 +493,54 @@ function rotate() {
 
   if (!collide(piece,0,0,rotated)) {
     piece.shape = rotated;
+    playRotate();
   } else if (!collide(piece,-1,0,rotated)) {
     piece.x--;
     piece.shape = rotated;
+    playRotate();
   } else if (!collide(piece,1,0,rotated)) {
     piece.x++;
     piece.shape = rotated;
+    playRotate();
   }
 }
 
 function move(dx) {
   if (!running || paused) return;
-  if (!collide(piece,dx,0)) piece.x += dx;
+
+  if (!collide(piece,dx,0)) {
+    piece.x += dx;
+    playMove();
+  }
 }
 
 function softDrop() {
   if (!running || paused) return;
+
   if (!collide(piece,0,1)) {
     piece.y++;
     score++;
+    playTone(160, 0.035, "square", 0.012);
   } else {
     lockPiece();
   }
+
   updateStats();
 }
 
 function hardDrop() {
   if (!running || paused) return;
+
+  let distance = 0;
+
   while (!collide(piece,0,1)) {
     piece.y++;
     score += 2;
+    distance++;
   }
+
+  if (distance > 0) playDrop();
+
   lockPiece();
   updateStats();
 }
@@ -379,6 +555,7 @@ function lockPiece() {
   });
 
   let cleared = 0;
+
   for (let y=ROWS-1; y>=0; y--) {
     if (board[y].every(Boolean)) {
       board.splice(y,1);
@@ -390,9 +567,18 @@ function lockPiece() {
 
   if (cleared) {
     const points = [0,100,300,500,800];
+
     score += points[cleared] * level;
     lines += cleared;
+
+    const oldLevel = level;
     level = Math.floor(lines/10)+1;
+
+    playLineClear(cleared);
+
+    if (level > oldLevel) {
+      setTimeout(playLevelUp, 400);
+    }
   }
 
   piece = nextPiece;
@@ -400,19 +586,23 @@ function lockPiece() {
 
   if (collide(piece)) {
     running = false;
+    stopMusic();
     showMessage("GAME OVER<br>START DRÜCKEN");
+    playGameOver();
   }
 
   if (score > best) {
     best = score;
     localStorage.setItem("tetrisBest",best);
   }
+
   updateStats();
 }
 
 function drawBlock(context,x,y,size,ghost=false) {
   context.fillStyle = ghost ? MID : DARK;
   context.fillRect(x*size,y*size,size-1,size-1);
+
   if (!ghost) {
     context.fillStyle = MID;
     context.fillRect(x*size+3,y*size+3,size-7,size-7);
@@ -443,10 +633,12 @@ function draw() {
 
   nctx.fillStyle = "#9bbc70";
   nctx.fillRect(0,0,50,50);
+
   if (nextPiece) {
     const s = nextPiece.shape;
     const ox = (5-s[0].length)/2;
     const oy = (5-s.length)/2;
+
     s.forEach((row,y) => row.forEach((v,x) => {
       if(v) drawBlock(nctx,ox+x,oy+y,10);
     }));
@@ -462,6 +654,7 @@ function loop(time=0) {
   if (!paused) {
     const delta = time-lastTime;
     dropTime += delta;
+
     if (dropTime > Math.max(90,700-(level-1)*55)) {
       softDrop();
       dropTime = 0;
@@ -481,8 +674,14 @@ function showMessage(text) {
 
 function keyAction(key) {
   if (key === "Enter") {
-    if (!running) reset();
-    else paused = !paused;
+    if (!running) {
+      reset();
+    } else {
+      paused = !paused;
+
+      if (paused) showMessage("PAUSE");
+      else document.getElementById("message").classList.add("hidden");
+    }
     return;
   }
 
@@ -500,11 +699,13 @@ document.addEventListener("keydown",e => {
     e.preventDefault();
     keyAction(e.code);
   }
+
   if (e.code==="Enter") keyAction("Enter");
 });
 
 document.querySelectorAll("[data-key]").forEach(btn => {
   const key = btn.dataset.key;
+
   btn.addEventListener("pointerdown",e => {
     e.preventDefault();
     keyAction(key);
@@ -515,9 +716,14 @@ document.getElementById("start").onclick = reset;
 
 document.getElementById("pause").onclick = () => {
   if (!running) return;
+
   paused = !paused;
-  if (paused) showMessage("PAUSE");
-  else document.getElementById("message").classList.add("hidden");
+
+  if (paused) {
+    showMessage("PAUSE");
+  } else {
+    document.getElementById("message").classList.add("hidden");
+  }
 };
 
 draw();
