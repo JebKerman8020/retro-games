@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -34,10 +34,12 @@
             background-color: chartreuse;
         }
 
-        /* Spiele nebeneinander */
+        /* Spielebilder mittig ausrichten */
         #spiele {
             display: flex;
-            justify-content: flex-end;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
             gap: 20px;
             padding: 10px;
         }
@@ -46,6 +48,7 @@
         #spiele img {
             width: 120px;
             height: auto;
+            display: block;
         }
 
     </style>
@@ -69,11 +72,11 @@
                 <img src="pacman.png" alt="Pacman">
             </a>
 
-            <a href ="SpaceInvaders.html">
+            <a href="SpaceInvaders.html">
                 <img src="space.jpg" alt="Space Invaders">
             </a>
 
-            <a href ="T2003_v6.html">
+            <a href="T2003_v6.html">
                 <img src="Kolonie.png" alt="T2003">
             </a>
 
@@ -88,8 +91,6 @@
             <a href="Break.html">
                 <img src="Out.png" alt="BreakOut">
             </a>
-                
-
 
         </div>
 
@@ -104,7 +105,7 @@
             konnte sie allerdings nie spielen, da es sie nicht mehr gab.
             So entschloss er sich, eine Seite zu erstellen, auf der man absolut
             kostenlos alte Retro-Games spielen konnte. Direkt im Browser,
-            kostenlos und ohne Anmeldung. Bei allen Spielen gibt es einen Touchscreenmodus, ausser Tetris, dort kann man die Gameboy-Tasten benutzen. 
+            kostenlos und ohne Anmeldung. Bei allen Spielen gibt es einen Touchscreenmodus, ausser Tetris, dort kann man die Gameboy-Tasten benutzen.
             Ausserdem wollte der Entwickler, dass die Website
             genau so retro aussah wie die Spiele:).
             (Hinweis: Dies sind nicht die originalen Spiele von Nintendo&reg; usw.,
