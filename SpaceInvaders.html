@@ -1,4 +1,4 @@
-```html
+
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -80,6 +80,11 @@
         min-width: 120px;
         font-size: 17px;
     }
+
+    #soundButton {
+        background: cyan;
+        color: black;
+    }
 </style>
 </head>
 
@@ -100,6 +105,10 @@
 <br>
 
 <button onclick="restart()">NEUSTART</button>
+
+<button id="soundButton" onclick="toggleSound()">
+    🔇 SOUND: AUS
+</button>
 
 <br>
 
@@ -173,6 +182,181 @@ let touchMode = false;
 let touchDirection = null;
 let touchFire = false;
 
+// SOUND-SYSTEM
+
+let soundEnabled = false;
+let audioContext = null;
+let musicTimer = null;
+let musicStep = 0;
+
+const melody = [
+    392, 0, 392, 0,
+    523, 0, 440, 0,
+    392, 0, 330, 0,
+    349, 0, 392, 0,
+    440, 0, 523, 0,
+    440, 0, 392, 0,
+    330, 0, 349, 0,
+    392, 0, 330, 0
+];
+
+function initAudio() {
+
+    if (!audioContext) {
+        const AudioContextClass =
+            window.AudioContext || window.webkitAudioContext;
+
+        if (!AudioContextClass) {
+            alert("Dein Browser unterstützt leider keine Audioausgabe.");
+            return false;
+        }
+
+        audioContext = new AudioContextClass();
+    }
+
+    if (audioContext.state === "suspended") {
+        audioContext.resume();
+    }
+
+    return true;
+}
+
+function playTone(frequency, duration, type = "square", volume = 0.08) {
+
+    if (!soundEnabled || !audioContext) return;
+
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(
+        frequency,
+        audioContext.currentTime
+    );
+
+    gain.gain.setValueAtTime(volume, audioContext.currentTime);
+
+    gain.gain.exponentialRampToValueAtTime(
+        0.001,
+        audioContext.currentTime + duration
+    );
+
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + duration);
+}
+
+// Hintergrundmusik
+
+function playMusicNote() {
+
+    if (!soundEnabled || !audioContext) return;
+
+    const note = melody[musicStep % melody.length];
+    musicStep++;
+
+    if (note === 0) return;
+
+    playTone(note, 0.12, "square", 0.025);
+}
+
+function startMusic() {
+
+    stopMusic();
+
+    musicStep = 0;
+    playMusicNote();
+
+    musicTimer = setInterval(() => {
+        playMusicNote();
+    }, 180);
+}
+
+function stopMusic() {
+
+    if (musicTimer !== null) {
+        clearInterval(musicTimer);
+        musicTimer = null;
+    }
+}
+
+// Schuss-Sound
+
+function shootSound() {
+    playTone(880, 0.09, "square", 0.045);
+}
+
+// Alien getroffen
+
+function alienHitSound() {
+    playTone(220, 0.12, "sawtooth", 0.07);
+}
+
+// Spieler getroffen
+
+function playerHitSound() {
+    playTone(120, 0.35, "sawtooth", 0.08);
+}
+
+// Neue Welle
+
+function waveSound() {
+    playTone(440, 0.12, "square", 0.06);
+
+    setTimeout(() => {
+        playTone(660, 0.15, "square", 0.06);
+    }, 130);
+
+    setTimeout(() => {
+        playTone(880, 0.2, "square", 0.06);
+    }, 280);
+}
+
+// Game Over
+
+function gameOverSound() {
+
+    playTone(440, 0.25, "square", 0.07);
+
+    setTimeout(() => {
+        playTone(330, 0.3, "square", 0.07);
+    }, 250);
+
+    setTimeout(() => {
+        playTone(220, 0.5, "square", 0.07);
+    }, 550);
+}
+
+// Sound an / aus
+
+function toggleSound() {
+
+    if (!soundEnabled) {
+
+        if (!initAudio()) return;
+
+        soundEnabled = true;
+
+        document.getElementById("soundButton").innerText =
+            "🔊 SOUND: AN";
+
+        startMusic();
+
+    } else {
+
+        soundEnabled = false;
+
+        stopMusic();
+
+        document.getElementById("soundButton").innerText =
+            "🔇 SOUND: AUS";
+    }
+}
+
+// TOUCH-MODUS
+
 function toggleTouch() {
 
     touchMode = !touchMode;
@@ -226,6 +410,8 @@ function stopFire(event) {
     touchFire = false;
 }
 
+// SPIEL NEUSTARTEN
+
 function restart() {
 
     player = {
@@ -268,6 +454,8 @@ function restart() {
     draw();
 }
 
+// ALIENS ERSTELLEN
+
 function createAliens() {
 
     aliens = [];
@@ -295,6 +483,8 @@ function updateInfo() {
     document.getElementById("wave").innerText = wave;
 }
 
+// SPIELER ZEICHNEN
+
 function drawPlayer() {
 
     ctx.fillStyle = "lime";
@@ -303,6 +493,8 @@ function drawPlayer() {
     ctx.fillRect(player.x + 8, player.y + 10, 24, 8);
     ctx.fillRect(player.x, player.y + 18, 40, 7);
 }
+
+// ALIENS ZEICHNEN
 
 function drawAlien(a) {
 
@@ -317,6 +509,8 @@ function drawAlien(a) {
     ctx.fillRect(a.x + 7, a.y + 8, 4, 4);
     ctx.fillRect(a.x + 17, a.y + 8, 4, 4);
 }
+
+// SPIEL ZEICHNEN
 
 function draw() {
 
@@ -362,6 +556,8 @@ function draw() {
     }
 }
 
+// SCHIESSEN
+
 function shoot() {
 
     const now = Date.now();
@@ -375,8 +571,12 @@ function shoot() {
         speed: 7
     });
 
+    shootSound();
+
     lastShot = now;
 }
+
+// ALIENS BEWEGEN
 
 function moveAliens() {
 
@@ -414,9 +614,11 @@ function moveAliens() {
     }
 
     if (aliens.some(a => a.y + a.height >= player.y)) {
-        gameOver = true;
+        endGame();
     }
 }
+
+// GEGNER SCHIESSEN
 
 function enemyShoot() {
 
@@ -438,6 +640,8 @@ function enemyShoot() {
     lastEnemyShot = now;
 }
 
+// KOLLISION
+
 function collision(a, b) {
 
     return (
@@ -448,6 +652,19 @@ function collision(a, b) {
     );
 }
 
+// GAME OVER
+
+function endGame() {
+
+    if (gameOver) return;
+
+    gameOver = true;
+    stopMusic();
+    gameOverSound();
+}
+
+// SPIEL AKTUALISIEREN
+
 function update() {
 
     if (gameOver) return;
@@ -457,6 +674,7 @@ function update() {
     if (
         keys["ArrowLeft"] ||
         keys["a"] ||
+        keys["A"] ||
         touchDirection === "left"
     ) {
         player.x -= player.speed;
@@ -465,6 +683,7 @@ function update() {
     if (
         keys["ArrowRight"] ||
         keys["d"] ||
+        keys["D"] ||
         touchDirection === "right"
     ) {
         player.x += player.speed;
@@ -515,6 +734,9 @@ function update() {
 
             aliens.splice(index, 1);
             score += 10;
+
+            alienHitSound();
+
             updateInfo();
 
             return false;
@@ -538,10 +760,13 @@ function update() {
         )) {
 
             lives--;
+
+            playerHitSound();
+
             updateInfo();
 
             if (lives <= 0) {
-                gameOver = true;
+                endGame();
             }
 
             return false;
@@ -551,6 +776,9 @@ function update() {
     });
 
     moveAliens();
+
+    if (gameOver) return;
+
     enemyShoot();
 
     // Nächste Welle
@@ -562,8 +790,12 @@ function update() {
 
         createAliens();
         updateInfo();
+
+        waveSound();
     }
 }
+
+// TASTATUR
 
 document.addEventListener("keydown", e => {
 
@@ -590,7 +822,7 @@ window.addEventListener("blur", () => {
     touchFire = false;
 });
 
-// Spielschleife
+// SPIELSCHLEIFE
 
 function loop() {
 
@@ -607,4 +839,3 @@ loop();
 
 </body>
 </html>
-```
